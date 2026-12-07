@@ -40,3 +40,14 @@ test('preserve real 15 photo album without artificial count cap',()=>{
  const payload={aweme_detail:{image_post_info:{images:photos}}};
  assert.equal(parseDouyinPhotos(html(payload)).length,15);
 });
+
+test('same Douyin CDN media path with different hosts, transforms and tokens appears once',()=>{
+ const base='/tos-cn-i-5abcde-abcd/this-is-the-same-long-douyin-media-identity';
+ const variants=[
+  'https://p3.douyinpic.com'+base+'~tplv-image.image?token=one',
+  'https://p6.douyinpic.com'+base+'~tplv-dy-aweme-images.image?token=two',
+  'https://p9.douyinpic.com'+base+'~tplv-some-other.image?token=three'
+ ];
+ const payload={aweme_detail:{image_post_info:{images:variants.map(url=>({url_list:[url]}))}}};
+ assert.equal(parseDouyinPhotos(html(payload)).length,1);
+});
