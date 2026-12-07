@@ -24,3 +24,17 @@ test('empty public data must not invent image',async()=>{
  assert.equal(r.ok,false);
  assert.equal(r.error,'INSTAGRAM_PHOTO_METADATA_UNAVAILABLE');
 });
+
+test('read Instagram JSON wrapped inside additionalDataLoaded script',()=>{
+ const data={graphql:{shortcode_media:{edge_sidecar_to_children:{edges:[
+  {node:{display_url:'https://cdn.example/a.jpg'}},
+  {node:{display_url:'https://cdn.example/b.jpg'}}
+ ]}}}};
+ const html='<script>window.__additionalDataLoaded("/p/abc/", '+JSON.stringify(data)+');</script>';
+ assert.deepEqual(parseInstagramPhotoHtml(html),['https://cdn.example/a.jpg','https://cdn.example/b.jpg']);
+});
+test('report restricted Instagram response rather than missing photo metadata',async()=>{
+ const fake=async()=>({ok:false,status:403});
+ const r=await inspectInstagramPhoto('https://www.instagram.com/p/Dgmyz3bhu1f/',fake);
+ assert.equal(r.error,'INSTAGRAM_PUBLIC_ACCESS_RESTRICTED');
+});
