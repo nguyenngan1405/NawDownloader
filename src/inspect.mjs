@@ -1,3 +1,4 @@
+import { inspectDouyinSharePage } from './douyin-share.mjs';
 import { resolveShareLink } from './share-links.mjs';
 import { inspectDouyinPhotos } from './douyin-photos.mjs';
 import { inspectTikTokPhotos } from './tiktok-photos.mjs';
@@ -10,7 +11,16 @@ export async function inspectMedia(inputUrl, platform) {
   const expanded=await resolveShareLink(inputUrl,platform);
   if(!expanded.ok) return {ok:false,error:expanded.error,message:expanded.message||'Không mở rộng được liên kết '+platform+'.'};
   inputUrl=expanded.url;
-  if (platform==='douyin' && expanded.detectedType==='image') return inspectDouyinPhotos(inputUrl);
+  if (platform==='douyin' && expanded.detectedType==='image') {
+    const photo=await inspectDouyinPhotos(inputUrl);
+    if(photo.ok)return photo;
+    const fallback=await inspectDouyinSharePage(inputUrl,'image');
+    return fallback.ok?fallback:photo;
+  }
+  if (platform==='douyin' && expanded.detectedType==='video') {
+    const ssr=await inspectDouyinSharePage(inputUrl,'video');
+    if(ssr.ok)return ssr;
+  }
   if (platform==='tiktok' && expanded.detectedType==='image') {
     const result=await inspectTikTokPhotos(inputUrl);
     return {...result, detectedType:'image', resolvedShortLink:expanded.shortLink,
