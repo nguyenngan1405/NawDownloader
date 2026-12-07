@@ -55,15 +55,19 @@ export function parseDouyinPhotos(html){
      const images=[];
      for(const img of list){
        if(!img||typeof img!=='object')continue;
-       const urls=[img.url_list,img.urlList,img.origin_image?.url_list,
-        img.display_image?.url_list,img.download_url?.url_list,img.url?.url_list,
-        img.imageURL?.urlList,img.image_url?.url_list];
-       const link=urls.flatMap(x=>Array.isArray(x)?x:[]).find(isHttps);
+       const sourceLists=[img.origin_image?.url_list,img.origin_image?.urlList,
+         img.url_list,img.urlList,img.url?.url_list,img.imageURL?.urlList,
+         img.image_url?.url_list];
+       const source=sourceLists.flatMap(x=>Array.isArray(x)?x:[]).find(isHttps);
+       const previews=[img.display_image?.url_list,img.display_image?.urlList,
+         img.download_url?.url_list].flatMap(x=>Array.isArray(x)?x:[]);
+       const link=source||previews.find(isHttps);
        if(!link)continue;
        const identity=[img.uri,img.image_id,img.imageId,img.origin_image?.uri,
          img.display_image?.uri,img.imageURL?.uri,img.url?.uri]
          .find(x=>typeof x==='string'&&x.length>0);
-       images.push({url:link,identity:identity||null});
+       images.push({url:link,identity:identity||null,
+         ...(source&&source!=='undefined'?{originalUrl:source,originalSourceKind:'douyin-post-image'}:{})});
      }
      if(images.length)collections.push({source,score,images});
    }
@@ -85,7 +89,7 @@ export function parseDouyinPhotos(html){
    if((key&&ids.has(key))||urls.has(photo.url))continue;
    if(key)ids.add(key);
    urls.add(photo.url);
-   unique.push({url:photo.url});
+   unique.push({...photo});
  }
  return unique;
 }
@@ -106,5 +110,6 @@ export async function inspectDouyinPhotos(url){
  if(!images.length)return {ok:false,error:'DOUYIN_PHOTO_DATA_NOT_FOUND',detectedType:'image',
   message:'Đã nhận diện bài ảnh Douyin nhưng không tìm thấy danh sách ảnh trong dữ liệu truy cập được.'};
  return {ok:true,platform:'douyin',detectedType:'image',mediaCount:images.length,downloadReady:false,watermarkVerified:false,
-  items:images.map((image,i)=>({id:String(i+1),index:i+1,kind:'image',title:'Ảnh '+(i+1),thumbnail:image.url,downloadable:false,watermarkVerified:false}))};
+  items:images.map((image,i)=>({id:String(i+1),index:i+1,kind:'image',title:'Ảnh '+(i+1),thumbnail:image.url,downloadable:!!image.originalUrl,watermarkVerified:false,
+    ...(image.originalUrl?{originalUrl:image.originalUrl,originalSourceKind:image.originalSourceKind}:{})}))};
 }
