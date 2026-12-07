@@ -28,6 +28,15 @@ function collectMedia(root){
   return false;
  };
  function walk(obj,depth=0){
+  // Instagram often stores post JSON as a string inside an otherwise valid
+  // hydration JSON object. Parse only likely media JSON, without evaluating JS.
+  if(typeof obj==='string'&&obj.length<1_800_000&&/shortcode_media|carousel_media|image_versions2|edge_sidecar_to_children/.test(obj)){
+   const trimmed=obj.trim();
+   if(trimmed.startsWith('{')||trimmed.startsWith('[')){
+    try{walk(JSON.parse(trimmed),depth+1)}catch{}
+   }
+   return;
+  }
   if(!obj||typeof obj!=='object'||depth>25||seen.has(obj))return;
   seen.add(obj);
   if(add(obj))return;
