@@ -65,6 +65,8 @@ export async function preparePhotoDownload(url,platform,indices,{inspect=inspect
   // Do not allow thumbnail-only records or client-supplied media URLs.
   if(selected.some(x=>!(x.watermarkVerified===true&&x.downloadable===true) &&
       !(platform==='tiktok'&&x.originalSourceKind==='imagePost.imageURL'&&
+        x.downloadable===true&&allowedImageSource(x.originalUrl)) &&
+      !(platform==='douyin'&&x.originalSourceKind==='douyin-post-image'&&
         x.downloadable===true&&allowedImageSource(x.originalUrl))))
    throw new PhotoDownloadError('PHOTO_ORIGINAL_UNAVAILABLE',
     'Bài đăng chưa cung cấp ảnh gốc phù hợp; không dùng ảnh thu nhỏ để thay thế.');
