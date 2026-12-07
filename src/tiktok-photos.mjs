@@ -56,8 +56,11 @@ export async function inspectTikTokPhotos(postUrl) {
       hasLogin:/(log in to tiktok|login-modal)/i.test(html),
     };
     console.info('[Photo inspector diagnostic]',JSON.stringify(diagnostic));
-    return {ok:false,error:'PHOTO_DATA_NOT_FOUND',
-      message:'Chưa tìm thấy danh sách ảnh trong dữ liệu công khai của bài đăng. Không trả ảnh bìa thay cho album.',
+    const challengeLikely=diagnostic.hasCaptcha && !diagnostic.hasImagePost;
+    return {ok:false,error:challengeLikely?'PHOTO_UPSTREAM_CHALLENGE':'PHOTO_DATA_NOT_FOUND',
+      message:challengeLikely?
+        'TikTok có dấu hiệu yêu cầu xác minh hoặc đăng nhập khi Render truy cập bài ảnh. Không thể lấy danh sách ảnh từ trang phản hồi.':
+        'Không tìm thấy danh sách ảnh trong dữ liệu trang công khai. Không trả ảnh bìa thay cho album.',
       diagnostic};
   }
   return {ok:true,platform:'tiktok',mediaCount:photos.length,downloadReady:false,watermarkVerified:false,
