@@ -52,5 +52,12 @@ const server=http.createServer(async(req,res)=>{
     return json(res,404,{ok:false,error:'NOT_FOUND'});
   }catch(e){return json(res,500,{ok:false,error:'SERVER_ERROR'})}
 });
-if(process.env.NODE_ENV!=='test') server.listen(PORT,'0.0.0.0',()=>console.log(`NAW listening on ${PORT}`));
+if(process.env.NODE_ENV!=='test') server.listen(PORT,'0.0.0.0',()=>{
+  console.log(`NAW listening on ${PORT}`);
+  if (process.env.RUN_SAMPLE_DIAGNOSTIC==='1') {
+    inspectMedia('https://www.tiktok.com/@vdhiep2k1/video/7689794910924410132','tiktok')
+      .then(result=>console.log('[Sample diagnostic result]', result.error || (result.ok?'OK':'UNKNOWN')))
+      .catch(()=>console.error('[Sample diagnostic result] UNEXPECTED_ERROR'));
+  }
+});
 export {server,classify};
