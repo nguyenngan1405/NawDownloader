@@ -1,3 +1,4 @@
+import { expandTikTokShortLink } from './tiktok-redirect.mjs';
 import { inspectTikTokPhotos } from './tiktok-photos.mjs';
 import { summarizeFormats } from './formats.mjs';
 // Preview-only extraction. Never return or fetch arbitrary media URLs.
@@ -5,6 +6,9 @@ export async function inspectMedia(inputUrl, platform) {
   if (platform !== 'tiktok') {
     return {ok:false,error:'INSPECTOR_NOT_CONFIGURED',message:'Nền tảng này chưa được tích hợp bộ phân tích.'};
   }
+  const expanded=await expandTikTokShortLink(inputUrl);
+  if(!expanded.ok) return {ok:false,error:expanded.error,message:expanded.message||'Không mở rộng được liên kết TikTok.'};
+  inputUrl=expanded.url;
   if (new URL(inputUrl).pathname.includes('/photo/')) return inspectTikTokPhotos(inputUrl);
   let yt;
   try { ({default:yt}=await import('youtube-dl-exec')); }
