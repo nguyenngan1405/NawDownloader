@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseDouyinShareMetadata,extractBalancedJson,inspectDouyinSharePage} from '../src/douyin-share.mjs';
+import {parseDouyinShareMetadata,extractBalancedJson,inspectDouyinSharePage,parseDouyinPlaybackSources} from '../src/douyin-share.mjs';
 import {parseDouyinPhotos} from '../src/douyin-photos.mjs';
 test('parse embedded router data with nested braces',()=>{
  const obj={loaderData:{video:{videoInfoRes:{item_list:[{aweme_id:'7714307591388528049',desc:'Dog video',
@@ -57,4 +57,21 @@ test('photo route never reports video cover as a photo album',async()=>{
  assert.equal(result.ok,false);
  assert.deepEqual(result.sourcesChecked,['slides','note']);
  assert.equal(visited.length,2);
+});
+
+test('Douyin playback sources exclude download_addr and avoid cover URLs',()=>{
+ const data={item:{aweme_id:'7714307591388528049',video:{
+  cover:{url_list:['https://p.douyinpic.com/cover.jpeg']},
+  download_addr:{url_list:['https://v.douyinvod.com/watermarked.mp4']},
+  play_addr:{url_list:['https://v.douyinvod.com/clean.mp4']}
+ }}};
+ const html='<script>window._ROUTER_DATA = '+JSON.stringify(data)+';</script>';
+ assert.deepEqual(parseDouyinPlaybackSources(html),['https://v.douyinvod.com/clean.mp4']);
+ assert.equal(parseDouyinShareMetadata(html).items[0].playbackSourceAvailable,true);
+});
+test('Douyin preview-only cannot become a playable video',()=>{
+ const data={item:{aweme_id:'7714307591388528049',video:{cover:{url_list:['https://p.douyinpic.com/cover.jpeg']}}}};
+ const html='<script>window._ROUTER_DATA = '+JSON.stringify(data)+';</script>';
+ assert.deepEqual(parseDouyinPlaybackSources(html),[]);
+ assert.equal(parseDouyinShareMetadata(html).items[0].playbackSourceAvailable,false);
 });
