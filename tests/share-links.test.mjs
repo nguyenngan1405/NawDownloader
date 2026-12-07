@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {resolveShareLink,classifySharePath} from '../src/share-links.mjs';
-import {classify} from '../src/server.mjs';
 process.env.NODE_ENV='test';
+const {classify}=await import('../src/server.mjs');
 const redirect=(url)=>({status:302,headers:new Map([['location',url]])});
 test('four fixture links accepted and classified',()=>{
  const urls=['https://vt.tiktok.com/ZSsTsgT8F/','https://vt.tiktok.com/ZSsTs4Vxn/',
