@@ -13,4 +13,8 @@ test('preview JS parses and has one-tap Paste workflow',async()=>{
  assert.ok(js.includes('navigator.clipboard?.readText'));
  assert.ok(js.includes('form.requestSubmit()'));
  assert.ok(html.includes('id="paste"'));
+ assert.ok(!html.includes('id="inspect"'));
+ assert.ok(js.includes("input.addEventListener('input'"));
+ assert.ok(js.includes('isInspecting=true'));
+ assert.ok(js.includes('isInspecting=false'));
 });
