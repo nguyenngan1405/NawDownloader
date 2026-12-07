@@ -22,10 +22,10 @@ button:disabled{background:#aeb7cb;cursor:not-allowed}
 <body><main>
 <header><span class="logo">NAW</span><div><h1>Naw Downloader</h1><small>Xem trước nội dung · phiên bản thử nghiệm</small></div></header>
 <section><strong>Nhập liên kết bài đăng</strong>
-<form id="form"><input id="url" type="text" placeholder="Dán link TikTok, Douyin, Facebook, Threads..." required maxlength="4096" autocomplete="off"><button type="button" id="paste">📋 Dán</button><button type="submit" id="inspect">Phân tích</button></form>
+<form id="form"><input id="url" type="text" placeholder="Dán link TikTok, Douyin, Facebook, Threads..." required maxlength="4096" autocomplete="off"><button type="button" id="paste">📋 Dán</button></form>
 <div class="mode" id="modeOptions" role="group" aria-label="Chọn định dạng tải" hidden><label><input type="radio" name="mode" value="video" checked> 🎬 Video chất lượng cao nhất</label><label><input type="radio" name="mode" value="audio"> 🎵 Âm thanh MP3/M4A</label><label><input type="radio" name="mode" value="images"> 🖼️ Chọn ảnh</label></div>
 <div id="selection" class="muted" style="margin:12px 0">Tự nhận diện ảnh hoặc video sau khi phân tích liên kết.</div>
-<div id="status" class="status" role="status">Hỗ trợ xem trước nội dung công khai từ TikTok, Douyin, Facebook, Instagram và Threads ở mức thử nghiệm. Có thể dán đoạn chia sẻ chứa đường dẫn; tải media chưa được kích hoạt.</div></section>
+<div id="status" class="status" role="status">Nhấn Dán để tự phân tích link đã sao chép, hoặc dán link trực tiếp vào ô.</div></section>
 <section><div class="actions"><strong>Nội dung tìm được</strong><button type="button" id="all" disabled hidden>Chọn tất cả ảnh</button><span id="count" class="muted" hidden>0 ảnh đã chọn</span></div>
 <div id="items" class="items" style="margin-top:14px"></div>
 <button type="button" id="download" disabled hidden style="margin-top:12px">Tải ảnh đã chọn</button>
@@ -34,7 +34,8 @@ button:disabled{background:#aeb7cb;cursor:not-allowed}
 <p class="muted">Naw Downloader không tải khi chưa xác minh được nguồn không watermark. Ảnh đại diện bài đăng không thay thế ảnh/video gốc.</p></section>
 </main>
 <script>
-const form=document.querySelector('#form'),input=document.querySelector('#url'),status=document.querySelector('#status'),items=document.querySelector('#items'),all=document.querySelector('#all'),count=document.querySelector('#count'),inspect=document.querySelector('#inspect');
+const form=document.querySelector('#form'),input=document.querySelector('#url'),status=document.querySelector('#status'),items=document.querySelector('#items'),all=document.querySelector('#all'),count=document.querySelector('#count');
+let isInspecting=false, autoInspectTimer=null;
 const paste=document.querySelector('#paste');
 function setPastedLink(text){
  if(!text||!text.trim())return false;
@@ -49,7 +50,7 @@ paste.addEventListener('click',async()=>{
   const value=await navigator.clipboard.readText();
   if(!setPastedLink(value)){status.className='status error';status.textContent='Clipboard đang trống. Hãy sao chép liên kết rồi thử lại.';return}
   status.className='status';status.textContent='Đã dán liên kết. Đang phân tích...';
-  if(!inspect.disabled)form.requestSubmit();
+  if(!isInspecting)form.requestSubmit();
  }catch{
   input.focus();
   status.className='status';status.textContent='iPhone yêu cầu cho phép dán. Hãy nhấn giữ ô liên kết và chọn Dán nếu Safari không mở bảng cấp quyền.';
@@ -58,6 +59,14 @@ paste.addEventListener('click',async()=>{
 input.addEventListener('paste',e=>{
  const pasted=e.clipboardData?.getData('text');
  if(pasted&&/https:\/\//i.test(pasted)){e.preventDefault();setPastedLink(pasted)}
+});
+// Native iOS Paste and manually entering a link also trigger analysis.
+input.addEventListener('input',()=>{
+ clearTimeout(autoInspectTimer);
+ if(isInspecting)return;
+ const value=input.value.trim();
+ if(!/^https:\/\/[^\\s]+/i.test(value)&&!value.includes('https://'))return;
+ autoInspectTimer=setTimeout(()=>{if(!isInspecting)form.requestSubmit()},550);
 });
 let photos=[];let lastData=null;let pendingShare=null;let selectedImageIndices=[];const sharePhotos=document.querySelector('#sharePhotos'),photoHelp=document.querySelector('#photoHelp');const modeOptions=document.querySelector('#modeOptions');const radios=Object.fromEntries([...document.querySelectorAll('input[name="mode"]')].map(r=>[r.value,r]));
 function chooseKind(kind){const photo=kind==='image';photoHelp.hidden=!photo;sharePhotos.hidden=true;pendingShare=null;document.querySelector('#download').hidden=false;modeOptions.hidden=false;radios.images.closest('label').hidden=!photo;radios.video.closest('label').hidden=photo;radios.audio.closest('label').hidden=photo;radios[photo?'images':'video'].checked=true;setMode()}
@@ -79,10 +88,10 @@ else {const note=document.createElement('p');note.className='muted';note.textCon
 items.append(el)
 }update();
 }
-form.addEventListener('submit',async e=>{e.preventDefault();inspect.disabled=true;status.textContent='Đang phân tích...';items.replaceChildren();photos=[];lastData=null;photoHelp.hidden=true;sharePhotos.hidden=true;pendingShare=null;modeOptions.hidden=true;document.querySelector('#download').hidden=true;update();document.querySelector('#selection').textContent='Đang tự nhận diện loại nội dung...';
+form.addEventListener('submit',async e=>{e.preventDefault();if(isInspecting)return;clearTimeout(autoInspectTimer);isInspecting=true;paste.disabled=true;status.textContent='Đang phân tích...';items.replaceChildren();photos=[];lastData=null;photoHelp.hidden=true;sharePhotos.hidden=true;pendingShare=null;modeOptions.hidden=true;document.querySelector('#download').hidden=true;update();document.querySelector('#selection').textContent='Đang tự nhận diện loại nội dung...';
 try{const r=await fetch('/api/inspect',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:input.value})});const text=await r.text();let d;try{d=JSON.parse(text)}catch{throw new Error('Máy chủ trả dữ liệu không hợp lệ (HTTP '+r.status+').')}if(!r.ok||!d.ok){if(d.detectedType==='image'){modeOptions.hidden=true;document.querySelector('#download').hidden=true;document.querySelector('#selection').textContent='Đã xác định bài đăng ảnh. Chưa trích xuất được ảnh nên chưa thể tải.'}status.textContent=(d.message||'Không phân tích được nội dung')+' (HTTP '+r.status+'; mã: '+(d.error||'UNKNOWN')+')';if(d.detectedType!=='image')document.querySelector('#selection').textContent='Không lấy được dữ liệu để xác định nội dung. Vui lòng kiểm tra liên kết.';status.className='status error';return}render(d);status.textContent=(d.message||('Đã nhận diện '+d.mediaCount+' nội dung.'))+' Không cho phép tải xuống khi chưa xác minh được nguồn.';status.className='status'}
 catch(err){status.textContent='Lỗi kết nối hoặc phản hồi: '+(err?.message||'Không xác định')+'. Kiểm tra trạng thái Render và thử lại.';status.className='status error'}
-finally{inspect.disabled=false}});
+finally{isInspecting=false;paste.disabled=false}});
 all.addEventListener('click',()=>{const mark=!photos.every(p=>p.checked);photos.forEach(p=>p.checked=mark);update()});
 async function prepareNextPhotoBatch(){
  const batch=selectedImageIndices.splice(0,6);
