@@ -1,15 +1,17 @@
-import { expandTikTokShortLink } from './tiktok-redirect.mjs';
+import { resolveShareLink } from './share-links.mjs';
+import { inspectDouyinPhotos } from './douyin-photos.mjs';
 import { inspectTikTokPhotos } from './tiktok-photos.mjs';
 import { summarizeFormats } from './formats.mjs';
 // Preview-only extraction. Never return or fetch arbitrary media URLs.
 export async function inspectMedia(inputUrl, platform) {
-  if (platform !== 'tiktok') {
+  if (!['tiktok','douyin'].includes(platform)) {
     return {ok:false,error:'INSPECTOR_NOT_CONFIGURED',message:'Nền tảng này chưa được tích hợp bộ phân tích.'};
   }
-  const expanded=await expandTikTokShortLink(inputUrl);
-  if(!expanded.ok) return {ok:false,error:expanded.error,message:expanded.message||'Không mở rộng được liên kết TikTok.'};
+  const expanded=await resolveShareLink(inputUrl,platform);
+  if(!expanded.ok) return {ok:false,error:expanded.error,message:expanded.message||'Không mở rộng được liên kết '+platform+'.'};
   inputUrl=expanded.url;
-  if (new URL(inputUrl).pathname.includes('/photo/')) {
+  if (platform==='douyin' && expanded.detectedType==='image') return inspectDouyinPhotos(inputUrl);
+  if (platform==='tiktok' && expanded.detectedType==='image') {
     const result=await inspectTikTokPhotos(inputUrl);
     return {...result, detectedType:'image', resolvedShortLink:expanded.shortLink,
       message:result.ok?result.message:
@@ -33,7 +35,7 @@ export async function inspectMedia(inputUrl, platform) {
       ? 'UPSTREAM_RESTRICTED'
       : /timeout|timed out|ETIMEDOUT/i.test(diagnostic)
       ? 'EXTRACTOR_TIMEOUT' : 'EXTRACTION_FAILED';
-    console.error('[TikTok inspector]', reason, diagnostic.replace(/https?:\/\/[^\s]+/g, '[URL]').replace(/(token|cookie|authorization)\s*[:=]\s*[^\s]+/gi, '$1=[REDACTED]').slice(0,1200));
+    console.error('['+platform+' inspector]', reason, diagnostic.replace(/https?:\/\/[^\s]+/g, '[URL]').replace(/(token|cookie|authorization)\s*[:=]\s*[^\s]+/gi, '$1=[REDACTED]').slice(0,1200));
     return {ok:false,error:reason,
       message:reason==='PYTHON_RUNTIME_MISSING'
        ? 'Render thiếu Python cần để chạy yt-dlp.'
@@ -41,7 +43,7 @@ export async function inspectMedia(inputUrl, platform) {
        ? 'TikTok chặn hoặc yêu cầu xác thực truy cập từ máy chủ.'
        :reason==='EXTRACTOR_TIMEOUT'
        ? 'Hết thời gian phân tích video.'
-       :'Không phân tích được video TikTok.',
+       :'Không phân tích được video '+platform+'.',
       diagnostic:reason};
   }
   const entries=Array.isArray(metadata.entries)?metadata.entries:[metadata];
@@ -62,7 +64,7 @@ export async function inspectMedia(inputUrl, platform) {
       downloadable:false
     };
   });
-  return {ok:true,platform,detectedType:'video',items,mediaCount:items.length,
+  return {ok:true,platform,detectedType:expanded.detectedType==='unknown'?'video':expanded.detectedType,items,mediaCount:items.length,
     downloadReady:false,watermarkVerified:false,
     message:'Đã phân tích metadata, chưa xác minh được bản gốc không watermark. Không cấp đường dẫn tải.'};
 }
