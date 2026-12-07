@@ -25,25 +25,57 @@ export function parseDouyinPhotos(html){
      try{candidate.push(JSON.parse(raw));break}catch{}
    }
  }
- const seen=new Set(),found=[];
+ // An album has ONE ordered image collection. The same Douyin photo is often
+ // repeated in hydration as images, image_list, and image_post_info.images with
+ // different CDN URLs. Merging all occurrences creates false extra photos.
+ const seen=new Set(),collections=[];
  const gather=(node,level=0)=>{
    if(!node||typeof node!=='object'||level>25||seen.has(node))return;
    seen.add(node);
-   // Douyin photo posts often contain images[] under aweme_detail.
-   const photos=node.images||node.image_list||node.image_post_info?.images||node.imagePost?.images;
-   if(Array.isArray(photos)&&photos.length&&photos.length<=1000){
-     for(const img of photos){
+   const options=[
+     ['image_post_info.images',node.image_post_info?.images,5],
+     ['imagePost.images',node.imagePost?.images,5],
+     ['aweme.images',node.images,4],
+     ['image_list',node.image_list,3],
+   ];
+   for(const [source,list,score] of options){
+     if(!Array.isArray(list)||!list.length||list.length>1000)continue;
+     const images=[];
+     for(const img of list){
        if(!img||typeof img!=='object')continue;
-       const lists=[img.url_list,img.urlList,img.origin_image?.url_list,img.display_image?.url_list,img.download_url?.url_list,img.url?.url_list,img.imageURL?.urlList,img.image_url?.url_list];
-       const link=lists.flatMap(list=>Array.isArray(list)?list:[]).find(isHttps);
-       if(link&&!found.some(p=>p.url===link))found.push({url:link});
+       const urls=[img.url_list,img.urlList,img.origin_image?.url_list,
+        img.display_image?.url_list,img.download_url?.url_list,img.url?.url_list,
+        img.imageURL?.urlList,img.image_url?.url_list];
+       const link=urls.flatMap(x=>Array.isArray(x)?x:[]).find(isHttps);
+       if(!link)continue;
+       const identity=[img.uri,img.image_id,img.imageId,img.origin_image?.uri,
+         img.display_image?.uri,img.imageURL?.uri,img.url?.uri]
+         .find(x=>typeof x==='string'&&x.length>0);
+       images.push({url:link,identity:identity||null});
      }
+     if(images.length)collections.push({source,score,images});
    }
    if(Array.isArray(node)){for(const v of node.slice(0,90))gather(v,level+1)}
-   else{for(const [k,v] of Object.entries(node).slice(0,200)){if(k==='comments'||k==='statistics')continue;gather(v,level+1)}}
+   else{for(const [k,v] of Object.entries(node).slice(0,200)){
+     if(k==='comments'||k==='statistics')continue;
+     gather(v,level+1);
+   }}
  };
  candidate.forEach(x=>gather(x));
- return found;
+ if(!collections.length)return [];
+ // Prefer post-specific image arrays, not a sum of embedded recommendations.
+ // Among equivalent sources choose the collection with most complete entries.
+ collections.sort((a,b)=>b.score-a.score||b.images.length-a.images.length);
+ const selected=collections[0].images;
+ const unique=[],ids=new Set(),urls=new Set();
+ for(const photo of selected){
+   const key=photo.identity;
+   if((key&&ids.has(key))||urls.has(photo.url))continue;
+   if(key)ids.add(key);
+   urls.add(photo.url);
+   unique.push({url:photo.url});
+ }
+ return unique;
 }
 export async function inspectDouyinPhotos(url){
  let u;try{u=new URL(url)}catch{return {ok:false,error:'INVALID_URL'}}
