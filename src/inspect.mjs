@@ -1,3 +1,4 @@
+import {inspectSocialMedia} from './social-inspect.mjs';
 import { inspectDouyinSharePage } from './douyin-share.mjs';
 import { resolveShareLink } from './share-links.mjs';
 import { inspectDouyinPhotos } from './douyin-photos.mjs';
@@ -5,6 +6,7 @@ import { inspectTikTokPhotos } from './tiktok-photos.mjs';
 import { summarizeFormats } from './formats.mjs';
 // Preview-only extraction. Never return or fetch arbitrary media URLs.
 export async function inspectMedia(inputUrl, platform) {
+  if (['facebook','instagram','threads'].includes(platform)) return inspectSocialMedia(inputUrl,platform);
   if (!['tiktok','douyin'].includes(platform)) {
     return {ok:false,error:'INSPECTOR_NOT_CONFIGURED',message:'Nền tảng này chưa được tích hợp bộ phân tích.'};
   }
