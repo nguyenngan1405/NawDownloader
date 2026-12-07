@@ -198,15 +198,17 @@ if(process.env.NODE_ENV!=='test') server.listen(PORT,'0.0.0.0',()=>{
             width:x.width,height:x.height
           })).slice(0,25)
         }));
-        if(info.ok&&info.items?.[0]?.originalUrl){
-          try{
-            const file=await prepareSinglePhotoDownload(url,'tiktok',1);
-            console.info('[TikTok album download]',JSON.stringify({
-              ok:true,bytes:file.data.length,mime:file.mime
-            }));
-          }catch(error){
-            console.info('[TikTok album download]',JSON.stringify({ok:false,error:error.code||'UNKNOWN'}));
+        if(info.ok&&info.items?.length){
+          const results=[];
+          for(const item of info.items){
+            try{
+              const file=await prepareSinglePhotoDownload(url,'tiktok',item.index);
+              results.push({index:item.index,ok:true,bytes:file.data.length,mime:file.mime});
+            }catch(error){
+              results.push({index:item.index,ok:false,error:error.code||'UNKNOWN'});
+            }
           }
+          console.info('[TikTok album download all]',JSON.stringify(results));
         }
       }catch(error){
         console.info('[TikTok album diagnostic]',JSON.stringify({ok:false,error:error.code||'UNKNOWN'}));
