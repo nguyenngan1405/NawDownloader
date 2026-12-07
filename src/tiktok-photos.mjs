@@ -46,7 +46,20 @@ export async function inspectTikTokPhotos(postUrl) {
     html+=decoder.decode();
   }catch{return {ok:false,error:'PHOTO_SOURCE_UNAVAILABLE',message:'Không truy cập được dữ liệu ảnh TikTok.'}}
   const photos=parseTikTokPhotoHtml(html);
-  if(!photos.length)return {ok:false,error:'PHOTO_DATA_NOT_FOUND',message:'Chưa tìm thấy danh sách ảnh trong dữ liệu công khai của bài đăng. Không trả ảnh bìa thay cho album.'};
+  if(!photos.length){
+    const diagnostic={
+      htmlBytes:Buffer.byteLength(html),
+      hasHydration:html.includes('__UNIVERSAL_DATA_FOR_REHYDRATION__'),
+      hasSigi:html.includes('SIGI_STATE'),
+      hasImagePost:html.includes('imagePost'),
+      hasCaptcha:/(captcha|verify to continue|security check)/i.test(html),
+      hasLogin:/(log in to tiktok|login-modal)/i.test(html),
+    };
+    console.info('[Photo inspector diagnostic]',JSON.stringify(diagnostic));
+    return {ok:false,error:'PHOTO_DATA_NOT_FOUND',
+      message:'Chưa tìm thấy danh sách ảnh trong dữ liệu công khai của bài đăng. Không trả ảnh bìa thay cho album.',
+      diagnostic};
+  }
   return {ok:true,platform:'tiktok',mediaCount:photos.length,downloadReady:false,watermarkVerified:false,
     items:photos.map((p,i)=>({id:String(i+1),index:i+1,kind:'image',title:'Ảnh '+(i+1),
       thumbnail:p.url,width:p.width,height:p.height,watermarkVerified:false,downloadable:false})),
