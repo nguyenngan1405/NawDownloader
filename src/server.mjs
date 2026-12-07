@@ -193,6 +193,27 @@ const server=http.createServer(async(req,res)=>{
 });
 if(process.env.NODE_ENV!=='test') server.listen(PORT,'0.0.0.0',()=>{
   console.log(`NAW listening on ${PORT}`);
+  if(process.env.RUN_DOUYIN_NEW_ALBUM_DIAGNOSTIC==='1'){
+    (async()=>{
+      for(const [label,url] of [['album34','https://v.douyin.com/mV07FRFJKe4/'],['album1','https://v.douyin.com/SIMSCNLrLEg/']]){
+        try{
+          const detail=await inspectMedia(url,'douyin');
+          console.info('[Douyin new album diagnostic]',JSON.stringify({
+            label,ok:detail.ok,error:detail.error,count:detail.mediaCount||0,
+            originalCount:(detail.items||[]).filter(x=>x.originalSourceKind==='douyin-post-image').length,
+            kinds:[...new Set((detail.items||[]).map(x=>x.kind))]
+          }));
+          const first=(detail.items||[]).find(x=>x.originalSourceKind==='douyin-post-image');
+          if(first){
+            try{
+              const data=await prepareSinglePhotoDownload(url,'douyin',first.index,{inspect:async()=>detail});
+              console.info('[Douyin new album first image]',JSON.stringify({label,ok:true,bytes:data.data.length,mime:data.mime}));
+            }catch(e){console.info('[Douyin new album first image]',JSON.stringify({label,ok:false,error:e.code||'UNKNOWN'}))}
+          }
+        }catch(e){console.info('[Douyin new album diagnostic]',JSON.stringify({label,error:e.code||'UNKNOWN'}))}
+      }
+    })().catch(()=>{});
+  }
   if(process.env.RUN_DOUYIN_PHOTO_COUNT_DIAGNOSTIC==='1'){
     (async()=>{
       const url='https://v.douyin.com/tQqsTkh_lfA/';
