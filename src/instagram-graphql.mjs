@@ -81,16 +81,24 @@ export async function inspectInstagramGraphql(postUrl,fetcher=fetch,docId=proces
  const headers={...baseHeaders,'content-type':'application/x-www-form-urlencoded','x-ig-app-id':APP_ID,
   'x-requested-with':'XMLHttpRequest',referer:BASE+'/p/'+code+'/'};
  if(csrf){headers['x-csrftoken']=csrf;headers.cookie='csrftoken='+csrf}
- let response;
- try{
-  response=await fetcher(BASE+'/api/graphql',{method:'POST',redirect:'manual',
-   signal:AbortSignal.timeout(12000),headers,body:body.toString()});
- }catch{return {ok:false,error:'INSTAGRAM_GRAPHQL_NETWORK_FAILED'}}
- if(!response.ok)return {ok:false,error:'INSTAGRAM_GRAPHQL_HTTP_'+response.status};
- const payload=await readJsonBounded(response);
- if(!payload)return {ok:false,error:'INSTAGRAM_GRAPHQL_INVALID_RESPONSE'};
- if(Array.isArray(payload.errors)&&payload.errors.length){
-  return {ok:false,error:'INSTAGRAM_GRAPHQL_QUERY_REJECTED'};
+ const attempted=[];
+ // Instagram has used both /graphql/query and /api/graphql in public web builds.
+ // Try a bounded number of same-origin endpoints with one fixed media query.
+ for(const path of ['/graphql/query','/api/graphql']){
+  try{
+   const response=await fetcher(BASE+path,{method:'POST',redirect:'manual',
+     signal:AbortSignal.timeout(9000),headers,body:body.toString()});
+   if(!response.ok){attempted.push({path,status:response.status});continue}
+   const payload=await readJsonBounded(response);
+   if(!payload){attempted.push({path,status:response.status,reason:'NON_JSON'});continue}
+   if(Array.isArray(payload.errors)&&payload.errors.length){
+     attempted.push({path,status:response.status,reason:'QUERY_REJECTED'});continue;
+   }
+   const result=normalizeInstagramGraphql(payload,code);
+   if(result.ok)return result;
+   attempted.push({path,status:response.status,reason:result.error||'EMPTY'});
+  }catch{attempted.push({path,reason:'NETWORK_FAILED'})}
  }
- return normalizeInstagramGraphql(payload,code);
+ console.info('[Instagram public graphql]',JSON.stringify(attempted));
+ return {ok:false,error:'INSTAGRAM_GRAPHQL_NO_USABLE_METADATA'};
 }
