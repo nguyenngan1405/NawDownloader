@@ -22,3 +22,13 @@ test('preview JS parses and has one-tap Paste workflow',async()=>{
  assert.ok(js.includes('isInspecting=true'));
  assert.ok(js.includes('isInspecting=false'));
 });
+
+test('iPhone gallery share includes every checked photo and has no six-image cap',async()=>{
+ const html=await readFile(new URL('../public/preview.html',import.meta.url),'utf8');
+ const js=html.slice(html.indexOf('<script>')+8,html.indexOf('</script>'));
+ assert.match(js,/const batch=\[\.\.\.selectedImageIndices\]/);
+ assert.match(js,/for\(const \[position,index\] of batch\.entries\(\)\)/);
+ assert.doesNotMatch(js,/selectedImageIndices\.slice\(0,6\)/);
+ assert.doesNotMatch(js,/nhóm tiếp theo|prepareNextPhotoBatch/);
+ assert.match(js,/navigator\.share\(\{files:pendingShare\}\)/);
+});
