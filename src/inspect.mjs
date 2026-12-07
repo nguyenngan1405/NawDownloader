@@ -1,9 +1,11 @@
+import { inspectTikTokPhotos } from './tiktok-photos.mjs';
 import { summarizeFormats } from './formats.mjs';
 // Preview-only extraction. Never return or fetch arbitrary media URLs.
 export async function inspectMedia(inputUrl, platform) {
   if (platform !== 'tiktok') {
     return {ok:false,error:'INSPECTOR_NOT_CONFIGURED',message:'Nền tảng này chưa được tích hợp bộ phân tích.'};
   }
+  if (new URL(inputUrl).pathname.includes('/photo/')) return inspectTikTokPhotos(inputUrl);
   let yt;
   try { ({default:yt}=await import('youtube-dl-exec')); }
   catch {return {ok:false,error:'EXTRACTOR_UNAVAILABLE',message:'Chưa cài đặt công cụ yt-dlp trên máy chủ.'};}
