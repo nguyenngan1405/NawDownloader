@@ -79,7 +79,7 @@ function chooseKind(kind){const photo=kind==='image';photoHelp.hidden=!photo;sha
 
 function setMode(){const mode=document.querySelector('input[name="mode"]:checked').value;const d=lastData;const names={video:'Video chất lượng cao nhất',audio:'Âm thanh M4A',images:'Album ảnh'};const supported=d&&['tiktok','douyin','facebook'].includes(d.platform)&&d.items?.some(x=>x.kind==='video');const audioReady=mode==='audio'&&supported;const videoReady=mode==='video'&&supported;const photoReady=mode==='images'&&photos.some(p=>p.checked);const download=document.querySelector('#download');download.disabled=!(audioReady||videoReady||photoReady);download.textContent=audioReady?'Tải âm thanh M4A':videoReady?'Tải video không logo':photoReady?'⬇️ Tải '+photos.filter(p=>p.checked).length+' ảnh':'Chọn ảnh để tải';document.querySelector('#selection').textContent='Đã chọn: '+names[mode]+'. '+(audioReady?'Có thể thử tách âm thanh từ video công khai; tùy khả năng truy cập của máy chủ.':videoReady?'Ưu tiên nguồn phát '+(d.platform==='douyin'?'Douyin':d.platform==='facebook'?'Facebook':'TikTok')+' không logo ở chất lượng cao nhất khả dụng. Không dùng bản gắn watermark.':(photoReady&&d?.platform==='tiktok'&&d.items?.some(x=>x.originalSourceKind==='imagePost.imageURL')?
 'Đã nhận diện ảnh gốc TikTok. Nhấn Chuẩn bị ảnh để chia sẻ sang Ảnh trên iPhone.':
-'Chỉ tải khi tìm được nguồn ảnh gốc, không dùng ảnh thu nhỏ.'));}
+(photoReady&&d?.platform==='douyin'&&d.items?.some(x=>x.originalSourceKind==='douyin-post-image')? 'Đã tìm thấy nguồn ảnh của bài Douyin. Tải ảnh theo danh sách vừa phân tích, không cần đọc lại Douyin.':'Chỉ tải khi tìm được nguồn ảnh gốc, không dùng ảnh thu nhỏ.')));}
 document.querySelectorAll('input[name="mode"]').forEach(r=>r.addEventListener('change',()=>{
   status.className='status';
   status.textContent=r.value==='audio'?'Đã chuyển sang chế độ tải âm thanh M4A.':
@@ -119,7 +119,7 @@ async function prepareSelectedPhotos(){
  const files=[];
  for(const [position,index] of batch.entries()){
   status.className='status';status.textContent='Đang chuẩn bị '+(position+1)+'/'+batch.length+' ảnh đã chọn...';
-  const response=await fetch('/api/download/image',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:input.value,index})});
+  const response=await fetch('/api/download/image',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:input.value,index,snapshotId:lastData?.snapshotId})});
   if(!response.ok){let error;try{error=await response.json()}catch{};throw new Error(error?.message||'Không lấy được ảnh #'+index);}
   const blob=await response.blob();
   const ext=blob.type==='image/png'?'png':blob.type==='image/webp'?'webp':blob.type==='image/jpeg'?'jpg':null;
