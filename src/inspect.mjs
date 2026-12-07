@@ -21,7 +21,7 @@ export async function inspectMedia(inputUrl, platform) {
       ? 'UPSTREAM_RESTRICTED'
       : /timeout|timed out|ETIMEDOUT/i.test(diagnostic)
       ? 'EXTRACTOR_TIMEOUT' : 'EXTRACTION_FAILED';
-    console.error('[TikTok inspector]', reason);
+    console.error('[TikTok inspector]', reason, diagnostic.replace(/https?:\/\/[^\s]+/g, '[URL]').replace(/(token|cookie|authorization)\s*[:=]\s*[^\s]+/gi, '$1=[REDACTED]').slice(0,1200));
     return {ok:false,error:reason,
       message:reason==='PYTHON_RUNTIME_MISSING'
        ? 'Render thiếu Python cần để chạy yt-dlp.'
