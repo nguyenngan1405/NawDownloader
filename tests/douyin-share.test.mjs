@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseDouyinShareMetadata,extractBalancedJson} from '../src/douyin-share.mjs';
+import {parseDouyinShareMetadata,extractBalancedJson,inspectDouyinSharePage} from '../src/douyin-share.mjs';
 import {parseDouyinPhotos} from '../src/douyin-photos.mjs';
 test('parse embedded router data with nested braces',()=>{
  const obj={loaderData:{video:{videoInfoRes:{item_list:[{aweme_id:'7714307591388528049',desc:'Dog video',
@@ -25,4 +25,36 @@ test('Douyin slideshow recognizes note image list in router data',()=>{
 });
 test('invalid data cannot create fake media',()=>{
  assert.equal(parseDouyinShareMetadata('<html></html>').ok,false);
+});
+
+test('slideshow fallback tries slides first and returns all images',async()=>{
+ const visited=[];
+ const html='<script>window._ROUTER_DATA = '+JSON.stringify({item:{image_post_info:{images:[
+   {image_url:{url_list:['https://example.com/one.jpg']}},
+   {image_url:{url_list:['https://example.com/two.jpg']}},
+ ]}}})+';</script>';
+ const fetcher=async u=>{
+   visited.push(u);
+   return {ok:true,headers:{get:()=>null},body:(async function*(){yield Buffer.from(html)})()};
+ };
+ const result=await inspectDouyinSharePage('https://www.douyin.com/note/7714307591388528049','image',fetcher);
+ assert.equal(result.ok,true);
+ assert.equal(result.mediaCount,2);
+ assert.equal(result.metadataSource,'share-slides');
+ assert.equal(result.items[0].downloadable,false);
+ assert.equal(visited.length,1);
+});
+test('photo route never reports video cover as a photo album',async()=>{
+ const visited=[];
+ const html='<script>window._ROUTER_DATA = '+JSON.stringify({item:{
+   aweme_id:'7714307591388528049',video:{height:1080,cover:{url_list:['https://example.com/cover.jpeg']}}
+ }})+';</script>';
+ const fetcher=async u=>{
+   visited.push(u);
+   return {ok:true,headers:{get:()=>null},body:(async function*(){yield Buffer.from(html)})()};
+ };
+ const result=await inspectDouyinSharePage('https://www.douyin.com/note/7714307591388528049','image',fetcher);
+ assert.equal(result.ok,false);
+ assert.deepEqual(result.sourcesChecked,['slides','note']);
+ assert.equal(visited.length,2);
 });
