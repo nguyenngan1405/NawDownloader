@@ -74,7 +74,7 @@ input.addEventListener('input',()=>{
  if(!/^https:\/\/[^\\s]+/i.test(value)&&!value.includes('https://'))return;
  autoInspectTimer=setTimeout(()=>{if(!isInspecting)form.requestSubmit()},550);
 });
-let photos=[];let lastData=null;let pendingShare=null;let selectedImageIndices=[];const sharePhotos=document.querySelector('#sharePhotos'),photoHelp=document.querySelector('#photoHelp'),downloadBar=document.querySelector('#downloadBar');const modeOptions=document.querySelector('#modeOptions');const radios=Object.fromEntries([...document.querySelectorAll('input[name="mode"]')].map(r=>[r.value,r]));
+let photos=[];let lastData=null;let pendingShare=null;let selectedImageIndices=[];let pendingShareCount=0;const sharePhotos=document.querySelector('#sharePhotos'),photoHelp=document.querySelector('#photoHelp'),downloadBar=document.querySelector('#downloadBar');const modeOptions=document.querySelector('#modeOptions');const radios=Object.fromEntries([...document.querySelectorAll('input[name="mode"]')].map(r=>[r.value,r]));
 function chooseKind(kind){const photo=kind==='image';photoHelp.hidden=!photo;sharePhotos.hidden=true;downloadBar.hidden=false;pendingShare=null;document.querySelector('#download').hidden=false;modeOptions.hidden=false;radios.images.closest('label').hidden=!photo;radios.video.closest('label').hidden=photo;radios.audio.closest('label').hidden=photo;radios[photo?'images':'video'].checked=true;setMode()}
 
 function setMode(){const mode=document.querySelector('input[name="mode"]:checked').value;const d=lastData;const names={video:'Video chất lượng cao nhất',audio:'Âm thanh M4A',images:'Album ảnh'};const supported=d&&['tiktok','douyin','facebook'].includes(d.platform)&&d.items?.some(x=>x.kind==='video');const audioReady=mode==='audio'&&supported;const videoReady=mode==='video'&&supported;const photoReady=mode==='images'&&photos.some(p=>p.checked);const download=document.querySelector('#download');download.disabled=!(audioReady||videoReady||photoReady);download.textContent=audioReady?'Tải âm thanh M4A':videoReady?'Tải video không logo':photoReady?'⬇️ Tải '+photos.filter(p=>p.checked).length+' ảnh':'Chọn ảnh để tải';document.querySelector('#selection').textContent='Đã chọn: '+names[mode]+'. '+(audioReady?'Có thể thử tách âm thanh từ video công khai; tùy khả năng truy cập của máy chủ.':videoReady?'Ưu tiên nguồn phát '+(d.platform==='douyin'?'Douyin':d.platform==='facebook'?'Facebook':'TikTok')+' không logo ở chất lượng cao nhất khả dụng. Không dùng bản gắn watermark.':(photoReady&&d?.platform==='tiktok'&&d.items?.some(x=>x.originalSourceKind==='imagePost.imageURL')?
@@ -87,9 +87,9 @@ document.querySelectorAll('input[name="mode"]').forEach(r=>r.addEventListener('c
     'Đã chuyển sang chế độ tải ảnh.';
   setMode();
 }));setMode();
-function update(){pendingShare=null;sharePhotos.hidden=true;sharePhotos.disabled=true;const n=photos.filter(p=>p.checked).length;count.textContent=n+' / '+photos.length+' ảnh đã chọn';count.hidden=!photos.length;all.hidden=!photos.length;all.disabled=!photos.length;all.textContent=n===photos.length?'Bỏ chọn tất cả':'Chọn tất cả ảnh';if(lastData&&radios.images.checked)setMode()}
+function update(){pendingShare=null;pendingShareCount=0;selectedImageIndices=[];sharePhotos.hidden=true;sharePhotos.disabled=true;const n=photos.filter(p=>p.checked).length;count.textContent=n+' / '+photos.length+' ảnh đã chọn';count.hidden=!photos.length;all.hidden=!photos.length;all.disabled=!photos.length;all.textContent=n===photos.length?'Bỏ chọn tất cả':'Chọn tất cả ảnh';if(lastData&&radios.images.checked)setMode()}
 function render(data){
-lastData=data;items.replaceChildren();photos=[];selectedImageIndices=[];downloadBar.hidden=true;photoHelp.hidden=true;sharePhotos.hidden=true;pendingShare=null;const kinds=(data.items||[]).map(x=>x.kind);
+lastData=data;items.replaceChildren();photos=[];selectedImageIndices=[];pendingShareCount=0;downloadBar.hidden=true;photoHelp.hidden=true;sharePhotos.hidden=true;pendingShare=null;const kinds=(data.items||[]).map(x=>x.kind);
 if(kinds.includes('preview')||!kinds.length||kinds.includes('image')&&kinds.includes('video')){document.querySelector('#download').hidden=true;downloadBar.hidden=true;modeOptions.hidden=true;document.querySelector('#selection').textContent=kinds.includes('preview')?'Đây mới là ảnh xem trước bài đăng; chưa có media gốc để tải.':'Bài đăng chứa nhiều loại nội dung hoặc chưa xác định được media gốc.'}
 else chooseKind(kinds.includes('image')&&!kinds.includes('video')?'image':'video');
 for(const item of (data.items||[])){
@@ -102,7 +102,7 @@ else {const note=document.createElement('p');note.className='muted';note.textCon
 items.append(el)
 }update();
 }
-form.addEventListener('submit',async e=>{e.preventDefault();if(isInspecting)return;clearTimeout(autoInspectTimer);isInspecting=true;paste.disabled=true;status.textContent='Đang phân tích...';items.replaceChildren();photos=[];selectedImageIndices=[];lastData=null;photoHelp.hidden=true;sharePhotos.hidden=true;downloadBar.hidden=true;pendingShare=null;modeOptions.hidden=true;document.querySelector('#download').hidden=true;update();document.querySelector('#selection').textContent='Đang tự nhận diện loại nội dung...';
+form.addEventListener('submit',async e=>{e.preventDefault();if(isInspecting)return;clearTimeout(autoInspectTimer);isInspecting=true;paste.disabled=true;status.textContent='Đang phân tích...';items.replaceChildren();photos=[];selectedImageIndices=[];pendingShareCount=0;lastData=null;photoHelp.hidden=true;sharePhotos.hidden=true;downloadBar.hidden=true;pendingShare=null;modeOptions.hidden=true;document.querySelector('#download').hidden=true;update();document.querySelector('#selection').textContent='Đang tự nhận diện loại nội dung...';
 try{const r=await fetch('/api/inspect',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:input.value})});const text=await r.text();let d;try{d=JSON.parse(text)}catch{throw new Error('Máy chủ trả dữ liệu không hợp lệ (HTTP '+r.status+').')}if(!r.ok||!d.ok){if(d.detectedType==='image'){modeOptions.hidden=true;document.querySelector('#download').hidden=true;document.querySelector('#selection').textContent='Đã xác định bài đăng ảnh. Chưa trích xuất được ảnh nên chưa thể tải.'}status.textContent=(d.message||'Không phân tích được nội dung')+' (HTTP '+r.status+'; mã: '+(d.error||'UNKNOWN')+')';if(d.detectedType!=='image')document.querySelector('#selection').textContent='Không lấy được dữ liệu để xác định nội dung. Vui lòng kiểm tra liên kết.';status.className='status error';return}render(d);status.textContent=(d.message||('Đã nhận diện '+d.mediaCount+' nội dung.'))+
  ((d.platform==='tiktok'&&d.items?.some(x=>x.originalSourceKind==='imagePost.imageURL'))?
  ' Có thể thử tải ảnh gốc và chia sẻ sang Ảnh trên iPhone.':
@@ -114,6 +114,7 @@ finally{isInspecting=false;paste.disabled=false}});
 all.addEventListener('click',()=>{const mark=!photos.every(p=>p.checked);photos.forEach(p=>p.checked=mark);update()});
 async function prepareSelectedPhotos(){
  const batch=[...selectedImageIndices];
+ if(batch.length!==new Set(batch).size||batch.some(n=>!Number.isSafeInteger(n)||n<1))throw new Error('Danh sách ảnh trùng hoặc không hợp lệ; hãy chọn lại.');
  if(!batch.length){pendingShare=null;sharePhotos.hidden=true;status.textContent='Chưa chọn ảnh nào.';return;}
  const files=[];
  for(const [position,index] of batch.entries()){
@@ -125,20 +126,27 @@ async function prepareSelectedPhotos(){
   if(!ext||blob.size<100)throw new Error('Ảnh #'+index+' không hợp lệ.');
   files.push(new File([blob],'NawDownloader-'+String(index).padStart(2,'0')+'.'+ext,{type:blob.type}));
  }
+ if(files.length!==batch.length||new Set(files.map(f=>f.name)).size!==batch.length){
+  throw new Error('Số ảnh chuẩn bị không khớp số ảnh đã chọn. Không mở bảng chia sẻ.');
+ }
  if(!navigator.share||!navigator.canShare||!navigator.canShare({files})){
   throw new Error('iOS/trình duyệt không hỗ trợ chia sẻ toàn bộ '+files.length+' ảnh cùng lúc. Hãy dùng Safari hoặc Phím tắt iPhone; Naw Downloader không tự giới hạn số ảnh.');
  }
  selectedImageIndices=[];
- pendingShare=files;sharePhotos.hidden=false;sharePhotos.disabled=false;
+ pendingShare=files;pendingShareCount=batch.length;sharePhotos.hidden=false;sharePhotos.disabled=false;
  status.className='status';
  status.textContent='Đã chuẩn bị đủ '+files.length+'/'+batch.length+' ảnh. Nhấn “Lưu vào Ảnh” rồi chọn Lưu '+files.length+' hình ảnh trong bảng chia sẻ iOS.';
 }
 sharePhotos.addEventListener('click',async()=>{
  if(!pendingShare)return;
+ if(pendingShare.length!==pendingShareCount||!pendingShareCount){
+  status.className='status error';status.textContent='Không đủ số ảnh đã chọn. Vui lòng tải lại để chia sẻ đủ ảnh.';
+  sharePhotos.disabled=true;return;
+ }
  try{
   // Native share must be initiated directly by a user tap.
   await navigator.share({files:pendingShare});
-  pendingShare=null;sharePhotos.disabled=true;sharePhotos.hidden=true;
+  pendingShare=null;pendingShareCount=0;sharePhotos.disabled=true;sharePhotos.hidden=true;
   // Do not pretend the Share Sheet proves the user saved into Photos.
   status.textContent='Đã mở bảng chia sẻ cho toàn bộ ảnh được chọn. Hãy xác nhận Lưu hình ảnh trong iOS.';
  }catch(e){
@@ -153,9 +161,10 @@ document.querySelector('#download').addEventListener('click',async()=>{
  btn.disabled=true;status.className='status';
  if(images){
    try{
-    if(!selectedImageIndices.length&&!pendingShare)selectedImageIndices=photos.filter(x=>x.checked).map(x=>Number(x.dataset.index));
+    selectedImageIndices=photos.filter(x=>x.checked).map(x=>Number(x.dataset.index));
+    pendingShare=null;pendingShareCount=0;
     await prepareSelectedPhotos();
-   }catch(e){pendingShare=null;sharePhotos.hidden=true;sharePhotos.disabled=true;selectedImageIndices=[];status.className='status error';status.textContent=e?.message||'Không chuẩn bị được toàn bộ ảnh.'}
+   }catch(e){pendingShare=null;pendingShareCount=0;sharePhotos.hidden=true;sharePhotos.disabled=true;selectedImageIndices=[];status.className='status error';status.textContent=e?.message||'Không chuẩn bị được toàn bộ ảnh.'}
    finally{setMode()}
    return;
  }
