@@ -1,3 +1,4 @@
+import {saveInspection,getInspection} from './inspection-snapshots.mjs';
 import {preparePhotoDownload,prepareSinglePhotoDownload,PhotoDownloadError} from './photo-download.mjs';
 import {prepareVideoDownload,VideoDownloadError} from './video-download.mjs';
 import {prepareAudioDownload,AudioDownloadError} from './audio-download.mjs';
@@ -96,7 +97,10 @@ const server=http.createServer(async(req,res)=>{
       const parsed=classify(body?.url);
       if(parsed.error)return json(res,400,{ok:false,error:parsed.error});
       try {
-        const media=await prepareSinglePhotoDownload(parsed.url,parsed.platform,body.index);
+        const snapshot=getInspection(body.snapshotId,parsed.url,parsed.platform);
+        if(body.snapshotId&&!snapshot)return json(res,409,{ok:false,error:'INSPECTION_EXPIRED',message:'Phiên xem trước đã hết hạn. Hãy dán lại liên kết để phân tích.'});
+        const media=await prepareSinglePhotoDownload(parsed.url,parsed.platform,body.index,
+          snapshot?{inspect:async()=>snapshot}:{});
         res.writeHead(200,{'content-type':media.mime,
           'content-disposition':'attachment; filename="'+media.filename+'"',
           'cache-control':'no-store','x-content-type-options':'nosniff',
@@ -114,7 +118,10 @@ const server=http.createServer(async(req,res)=>{
       const parsed=classify(body?.url);
       if(parsed.error)return json(res,400,{ok:false,error:parsed.error});
       try{
-        const media=await preparePhotoDownload(parsed.url,parsed.platform,body?.indices);
+        const snapshot=getInspection(body.snapshotId,parsed.url,parsed.platform);
+        if(body.snapshotId&&!snapshot)return json(res,409,{ok:false,error:'INSPECTION_EXPIRED',message:'Phiên xem trước đã hết hạn. Hãy phân tích lại.'});
+        const media=await preparePhotoDownload(parsed.url,parsed.platform,body?.indices,
+          snapshot?{inspect:async()=>snapshot}:{});
         res.writeHead(200,{'content-type':media.mime,
          'content-disposition':'attachment; filename="'+media.filename+'"',
          'cache-control':'no-store','x-content-type-options':'nosniff',
@@ -175,7 +182,9 @@ const server=http.createServer(async(req,res)=>{
       if(result.error)return json(res,400,{ok:false,error:result.error});
       if (path==='/api/inspect') {
         const inspected=await inspectMedia(result.url,result.platform);
-        return json(res,inspected.ok?200:inspected.error==='INSPECTOR_NOT_CONFIGURED'?501:422,inspected);
+        const snapshotId=saveInspection(result.url,result.platform,inspected);
+        return json(res,inspected.ok?200:inspected.error==='INSPECTOR_NOT_CONFIGURED'?501:422,
+          snapshotId?{...inspected,snapshotId}:inspected);
       }
       return json(res,501,{ok:false,platform:result.platform,error:'EXTRACTOR_NOT_CONFIGURED',message:'Chưa có bộ xử lý được kiểm thử để tải không watermark; không trả về tệp có watermark.',media:[]});
     }
