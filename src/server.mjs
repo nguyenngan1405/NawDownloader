@@ -197,7 +197,7 @@ if(process.env.NODE_ENV!=='test') server.listen(PORT,'0.0.0.0',()=>{
           console.info('[Douyin resolve diagnostic]',JSON.stringify({label,ok:resolved.ok,error:resolved.error,type:resolved.detectedType,pathname:(()=>{try{return new URL(resolved.url).pathname}catch{return null}})()}));
           if(!resolved.ok)continue;
           const page=await inspectMedia(url,'douyin');
-          console.info('[Douyin preview diagnostic]',JSON.stringify({label,ok:page.ok,error:page.error,source:page.metadataSource,height:page.items?.[0]?.highestAvailableHeight,formats:page.items?.[0]?.formats?.length||0}));
+          console.info('[Douyin preview diagnostic]',JSON.stringify({label,ok:page.ok,error:page.error,source:page.metadataSource,height:page.items?.[0]?.highestAvailableHeight,playback:page.items?.[0]?.playbackSourceAvailable,formats:page.items?.[0]?.formats?.length||0}));
           try{
             const data=await yt(resolved.url,{dumpSingleJson:true,skipDownload:true,noWarnings:true,noPlaylist:true,noCacheDir:true},{timeout:27000,maxBuffer:5*1024*1024});
             console.info('[Douyin yt metadata]',JSON.stringify({label,ok:true,formatCount:data.formats?.length||0,
