@@ -14,9 +14,13 @@ export function parseTikTokPhotoHtml(html) {
   function walk(node,depth=0){
     if(!node || typeof node!=='object'||depth>22||seen.has(node))return;
     seen.add(node);
-    if(node.imagePost && Array.isArray(node.imagePost.images)){
-      for (const img of node.imagePost.images) {
-        const options=[...(img.imageURL?.urlList||[]),...(img.displayImage?.urlList||[]),...(img.imageUrl?.urlList||[]),...(img.urlList||[])];
+    const photoList=node.imagePost?.images||node.image_post_info?.images;
+    if(Array.isArray(photoList)){
+      for (const img of photoList) {
+        const options=[...(img.imageURL?.urlList||[]),...(img.displayImage?.urlList||[]),
+          ...(img.imageUrl?.urlList||[]),...(img.image_url?.url_list||[]),
+          ...(img.display_image?.url_list||[]),...(img.downloadURL?.urlList||[]),
+          ...(img.urlList||[])];
         const url=options.find(isHttpsUrl);
         if(url && !found.some(x=>x.url===url)){
           found.push({url,width:Number(img.imageWidth)||null,height:Number(img.imageHeight)||null});
@@ -45,7 +49,43 @@ export async function inspectTikTokPhotos(postUrl) {
     while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>sizeLimit){await reader.cancel();return {ok:false,error:'PHOTO_RESPONSE_TOO_LARGE'}}html+=decoder.decode(value,{stream:true})}
     html+=decoder.decode();
   }catch{return {ok:false,error:'PHOTO_SOURCE_UNAVAILABLE',message:'Không truy cập được dữ liệu ảnh TikTok.'}}
-  const photos=parseTikTokPhotoHtml(html);
+  let photos=parseTikTokPhotoHtml(html);
+  let fallbackUsed=null;
+  if(!photos.length){
+    const matches=parsed.pathname.match(/^\/@([^/]+)\/photo\/(\d+)$/);
+    const username=matches?.[1],postId=matches?.[2];
+    if(username&&postId){
+      // Photo URLs often serve app-only HTML. Try the equivalent video-route metadata
+      // and the public item-detail JSON API, without authentication or proxies.
+      const alternate='https://www.tiktok.com/@'+username+'/video/'+postId;
+      try{
+        const alt=await fetch(alternate,{redirect:'manual',signal:AbortSignal.timeout(10000),
+          headers:{'user-agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/128.0.0.0 Safari/537.36','accept':'text/html'}});
+        if(alt.ok && Number(alt.headers.get('content-length')||0)<=sizeLimit){
+          const body=await alt.text();
+          if(Buffer.byteLength(body)<=sizeLimit){photos=parseTikTokPhotoHtml(body);if(photos.length)fallbackUsed='video-page'}
+        }
+      }catch{}
+      if(!photos.length){
+        const endpoint=new URL('https://www.tiktok.com/api/item/detail/');
+        for(const [k,v] of Object.entries({itemId:postId,aid:'1988',lang:'en',app_name:'tiktok_web',channel:'tiktok_web',device_platform:'web_pc',region:'US'}))endpoint.searchParams.set(k,v);
+        try{
+          const item=await fetch(endpoint.href,{redirect:'manual',signal:AbortSignal.timeout(10000),headers:{
+            'user-agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/128.0.0.0 Safari/537.36',
+            accept:'application/json','referer':alternate}});
+          if(item.ok&&Number(item.headers.get('content-length')||0)<=sizeLimit){
+            const body=await item.text();
+            if(Buffer.byteLength(body)<=sizeLimit){
+              const payload=JSON.parse(body);
+              const wrapper='<script id="__NEXT_DATA__">'+JSON.stringify(payload)+'</script>';
+              photos=parseTikTokPhotoHtml(wrapper);
+              if(photos.length)fallbackUsed='item-detail';
+            }
+          }
+        }catch{}
+      }
+    }
+  }
   if(!photos.length){
     const diagnostic={
       htmlBytes:Buffer.byteLength(html),
@@ -63,7 +103,7 @@ export async function inspectTikTokPhotos(postUrl) {
         'Không tìm thấy danh sách ảnh trong dữ liệu trang công khai. Không trả ảnh bìa thay cho album.',
       diagnostic};
   }
-  return {ok:true,platform:'tiktok',mediaCount:photos.length,downloadReady:false,watermarkVerified:false,
+  return {ok:true,platform:'tiktok',mediaCount:photos.length,metadataSource:fallbackUsed||'photo-page',downloadReady:false,watermarkVerified:false,
     items:photos.map((p,i)=>({id:String(i+1),index:i+1,kind:'image',title:'Ảnh '+(i+1),
       thumbnail:p.url,width:p.width,height:p.height,watermarkVerified:false,downloadable:false})),
     message:'Đã nhận diện album ảnh. Chưa kiểm chứng nguồn không watermark nên chưa tải.'};
