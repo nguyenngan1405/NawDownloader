@@ -6,6 +6,7 @@ import { sampleCases } from './samples.mjs';
 
 const socialSamples=[
   {id:'instagram-post',platform:'instagram',url:'https://www.instagram.com/p/Dgmyz3bhu1f/'},
+  {id:'instagram-new-photo',platform:'instagram',url:'https://www.instagram.com/p/DgnT7I8IMSu/'},
   {id:'instagram-reel',platform:'instagram',url:'https://www.instagram.com/reel/DepD_o3yRkT/'},
   {id:'threads-share',platform:'threads',url:'https://www.threads.com/share/BAFWDEDGdD'}
 ];
