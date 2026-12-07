@@ -184,6 +184,20 @@ const server=http.createServer(async(req,res)=>{
 });
 if(process.env.NODE_ENV!=='test') server.listen(PORT,'0.0.0.0',()=>{
   console.log(`NAW listening on ${PORT}`);
+  if(process.env.RUN_TIKTOK_DOWNLOAD_DIAGNOSTIC==='1'){
+    (async()=>{
+      try{
+        const media=await prepareVideoDownload('https://vt.tiktok.com/ZSswNWY9g/','tiktok');
+        console.info('[TikTok download diagnostic]',JSON.stringify({
+          ok:true,bytes:media.data.length,mime:media.mime,formatId:media.quality?.formatId
+        }));
+      }catch(error){
+        console.info('[TikTok download diagnostic]',JSON.stringify({
+          ok:false,error:error?.code||'UNKNOWN'
+        }));
+      }
+    })().catch(()=>{});
+  }
   if(process.env.RUN_TIKTOK_FORMAT_DIAGNOSTIC==='1'){
     (async()=>{
       for(const link of ['https://vt.tiktok.com/ZSswNWY9g/','https://vt.tiktok.com/ZSswLs2d4/']){
