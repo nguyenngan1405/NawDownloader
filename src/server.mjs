@@ -184,6 +184,20 @@ const server=http.createServer(async(req,res)=>{
 });
 if(process.env.NODE_ENV!=='test') server.listen(PORT,'0.0.0.0',()=>{
   console.log(`NAW listening on ${PORT}`);
+  if(process.env.RUN_TIKTOK_FORMAT_DIAGNOSTIC==='1'){
+    (async()=>{
+      for(const link of ['https://vt.tiktok.com/ZSswNWY9g/','https://vt.tiktok.com/ZSswLs2d4/']){
+        try {
+          const result=await inspectMedia(link,'tiktok');
+          console.info('[TikTok format diagnostic]',JSON.stringify({
+            link:link.split('/').at(-2),ok:result.ok,error:result.error,
+            type:result.detectedType,formats:(result.items||[]).flatMap(i=>i.formats||[])
+              .map(f=>({id:f.formatId,note:f.formatNote,height:f.height,codec:f.extension,watermark:f.watermarkStatus})).slice(0,30)
+          }));
+        }catch{console.info('[TikTok format diagnostic] UNEXPECTED_ERROR')}
+      }
+    })().catch(()=>{});
+  }
   if(process.env.RUN_SOCIAL_DIAGNOSTIC==='1'){
     (async()=>{for(const sample of socialSamples){
       try{const result=await inspectMedia(sample.url,sample.platform);
