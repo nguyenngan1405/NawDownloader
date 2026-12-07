@@ -30,7 +30,7 @@ test('GraphQL fetch passes shortcode and respects canonical fixed endpoint',asyn
  };
  const result=await inspectInstagramGraphql('https://www.instagram.com/p/DgnT7I8IMSu/',fake);
  assert.equal(result.ok,true);
- assert.equal(called[1].url,'https://www.instagram.com/api/graphql');
+ assert.equal(called[1].url,'https://www.instagram.com/graphql/query');
  const params=new URLSearchParams(called[1].args.body);
  assert.equal(JSON.parse(params.get('variables')).shortcode,'DgnT7I8IMSu');
  assert.equal(called[1].args.headers.cookie,'csrftoken=guesttoken');
@@ -40,10 +40,23 @@ test('reject GraphQL server errors without pretending media is available',async(
   ?{ok:true,headers:{get:()=>null}}
   :{ok:true,headers:{get:()=>null},body:(async function*(){yield Buffer.from('{"errors":[{"message":"execution error"}],"data":null}')})()};
  const r=await inspectInstagramGraphql('https://www.instagram.com/p/DgnT7I8IMSu/',fake);
- assert.equal(r.error,'INSTAGRAM_GRAPHQL_QUERY_REJECTED');
+ assert.equal(r.error,'INSTAGRAM_GRAPHQL_NO_USABLE_METADATA');
 });
 test('reject photo URL from mismatched shortcode',()=>{
  const other=structuredClone(payload);
  other.data.xdt_api__v1__media__shortcode__web_info.items[0].code='DIFFERENT';
  assert.equal(normalizeInstagramGraphql(other,'DgnT7I8IMSu').error,'INSTAGRAM_GRAPHQL_MISMATCH');
+});
+
+test('fallback to /api/graphql when legacy endpoint returns HTML',async()=>{
+ const calls=[];
+ const fake=async(url,req)=>{
+  calls.push(url);
+  if(req.method==='GET')return {ok:true,headers:{get:()=>null}};
+  if(url.endsWith('/graphql/query'))return {ok:true,headers:{get:()=>null},body:(async function*(){yield Buffer.from('<html>blocked</html>')})()};
+  return {ok:true,headers:{get:()=>null},body:(async function*(){yield Buffer.from(JSON.stringify(payload))})()};
+ };
+ const result=await inspectInstagramGraphql('https://www.instagram.com/p/DgnT7I8IMSu/',fake);
+ assert.equal(result.ok,true);
+ assert.equal(calls.at(-1),'https://www.instagram.com/api/graphql');
 });
