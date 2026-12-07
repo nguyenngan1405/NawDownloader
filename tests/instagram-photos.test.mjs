@@ -38,3 +38,14 @@ test('report restricted Instagram response rather than missing photo metadata',a
  const r=await inspectInstagramPhoto('https://www.instagram.com/p/Dgmyz3bhu1f/',fake);
  assert.equal(r.error,'INSTAGRAM_PUBLIC_ACCESS_RESTRICTED');
 });
+
+test('recover post images from a mixed Instagram bootstrap script',()=>{
+ const post={edge_sidecar_to_children:{edges:[{node:{display_url:'https://cdn.example/c1.jpg'}},{node:{display_url:'https://cdn.example/c2.jpg'}}]}};
+ const html='<script>window.__config={junk:42};__d("bootstrap",[],function(){return {"xdt_shortcode_media":'+JSON.stringify(post)+'}});</script>';
+ assert.deepEqual(parseInstagramPhotoHtml(html),['https://cdn.example/c1.jpg','https://cdn.example/c2.jpg']);
+});
+test('recover sidecar JSON when wrapped by other bootstrap fields',()=>{
+ const sidecar={edges:[{node:{display_url:'https://cdn.example/a1.jpg'}},{node:{display_url:'https://cdn.example/a2.jpg'}}]};
+ const html='<script>var data={"irrelevant":1,"edge_sidecar_to_children":'+JSON.stringify(sidecar)+',"other":true}</script>';
+ assert.equal(parseInstagramPhotoHtml(html).length,2);
+});
