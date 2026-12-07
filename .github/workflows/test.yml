@@ -1,0 +1,21 @@
+name: Verify Naw Downloader
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  node-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install
+      - run: node --check src/server.mjs
+      - run: node --check src/inspect.mjs
+      - run: node --check src/tiktok-photos.mjs
+      - run: npm test
