@@ -108,10 +108,15 @@ async function inspectThreadsPublic(u,fetcher=fetch){
     headers:{accept:'text/html','user-agent':'Mozilla/5.0 (compatible; NawPreview/0.6)'}});
   if(!resp.ok)return {ok:false,platform:'threads',error:'THREADS_ACCESS_RESTRICTED',
     message:'Không truy cập được bài đăng Threads công khai.'};
-  if(Number(resp.headers.get('content-length')||0)>1_000_000)
-   return {ok:false,platform:'threads',error:'THREADS_RESPONSE_TOO_LARGE'};
+  // OG tags are normally near the start of HTML. Read only a bounded prefix;
+  // Threads documents frequently advertise a multi-megabyte Content-Length.
   let n=0;const chunks=[];
-  for await(const ch of resp.body){n+=ch.length;if(n>1_000_000)return {ok:false,platform:'threads',error:'THREADS_RESPONSE_TOO_LARGE'};chunks.push(Buffer.from(ch))}
+  for await(const ch of resp.body){
+    const remain=512_000-n;
+    if(remain<=0)break;
+    const bytes=Buffer.from(ch);chunks.push(bytes.subarray(0,remain));n+=Math.min(remain,bytes.length);
+    if(n>=512_000)break;
+  }
   html=Buffer.concat(chunks).toString('utf8');
  }catch{return {ok:false,platform:'threads',error:'THREADS_NETWORK_FAILED'}}
  const get=(property)=>{
