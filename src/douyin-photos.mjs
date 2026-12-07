@@ -31,7 +31,7 @@ export function parseDouyinPhotos(html){
    seen.add(node);
    // Douyin photo posts often contain images[] under aweme_detail.
    const photos=node.images||node.image_list||node.image_post_info?.images||node.imagePost?.images;
-   if(Array.isArray(photos)&&photos.length&&photos.length<=60){
+   if(Array.isArray(photos)&&photos.length&&photos.length<=1000){
      for(const img of photos){
        if(!img||typeof img!=='object')continue;
        const lists=[img.url_list,img.urlList,img.origin_image?.url_list,img.display_image?.url_list,img.download_url?.url_list,img.url?.url_list,img.imageURL?.urlList,img.image_url?.url_list];
@@ -43,7 +43,7 @@ export function parseDouyinPhotos(html){
    else{for(const [k,v] of Object.entries(node).slice(0,200)){if(k==='comments'||k==='statistics')continue;gather(v,level+1)}}
  };
  candidate.forEach(x=>gather(x));
- return found.slice(0,35);
+ return found;
 }
 export async function inspectDouyinPhotos(url){
  let u;try{u=new URL(url)}catch{return {ok:false,error:'INVALID_URL'}}
