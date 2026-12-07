@@ -1,3 +1,4 @@
+import {inspectInstagramGraphql} from './instagram-graphql.mjs';
 // Public Instagram photo metadata parser, preview-only. Never use a post cover
 // as a substitute for a carousel or imply verified watermark-free originals.
 function imageUrl(obj){
@@ -121,8 +122,10 @@ export async function inspectInstagramPhoto(url,fetcher=fetch){
  const u=new URL(url);
  if(!['instagram.com','www.instagram.com'].includes(u.hostname)||!/^\/p\/[\w-]+\/?$/.test(u.pathname))
   return {ok:false,platform:'instagram',error:'INSTAGRAM_PHOTO_URL_UNSUPPORTED'};
+ const graphql=await inspectInstagramGraphql(u.origin+u.pathname,fetcher);
+ if(graphql.ok)return graphql;
  const endpoint=u.origin+u.pathname;
- const diagnostics=[];
+ const diagnostics=[{source:'graphql',error:graphql.error||'UNKNOWN'}];
  for(const variant of [endpoint,endpoint.replace(/\/$/,'')+'/embed/captioned/']){
   try{
    const response=await fetcher(variant,{redirect:'manual',signal:AbortSignal.timeout(12000),
