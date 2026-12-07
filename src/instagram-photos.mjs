@@ -40,31 +40,45 @@ function collectMedia(root){
  return {urls:found.slice(0,40),carouselDetected};
 }
 // Decode JSON objects embedded in scripts without evaluating JavaScript.
+function balancedJsonAt(text,start){
+ if(start<0||!['{','['].includes(text[start]))return null;
+ const stack=[];let quoted=false,escape=false;
+ for(let i=start;i<Math.min(text.length,start+1_800_000);i++){
+  const ch=text[i];
+  if(quoted){if(escape)escape=false;else if(ch==='\\')escape=true;else if(ch==='"')quoted=false;continue}
+  if(ch==='"'){quoted=true;continue}
+  if(ch==='{'||ch==='[')stack.push(ch);
+  else if(ch==='}'||ch===']'){
+   const open=stack.pop();
+   if((ch==='}'&&open!=='{')||(ch===']'&&open!=='['))return null;
+   if(!stack.length){try{return JSON.parse(text.slice(start,i+1))}catch{return null}}
+  }
+ }
+ return null;
+}
 export function parseEmbeddedInstagramPayloads(html){
- const markerList=['window.__additionalDataLoaded(', 'window._sharedData =', 'shortcode_media":', 'xdt_shortcode_media":', '"xdt_api__v1__media__shortcode__web_info"'];
  const results=[];
- for(const marker of markerList){
+ // Modern Instagram embeds a post object inside arrays, escaped payloads or
+ // JavaScript bootstrap calls, not necessarily as a whole JSON script.
+ for(const key of ['"xdt_shortcode_media"','"shortcode_media"','"carousel_media"','"edge_sidecar_to_children"']){
   let pos=0;
-  for(let n=0;n<8;n++){
-   const hit=html.indexOf(marker,pos);if(hit<0)break;
-   pos=hit+marker.length;
-   let open;
-   if(marker.endsWith('":'))open=html.lastIndexOf('{',hit);
-   else if(marker.startsWith('"'))open=html.lastIndexOf('{',hit);
-   else open=html.indexOf('{',hit+marker.length);
-   if(open<0||hit-open>400000)continue;
-   let depth=0,quoted=false,escape=false;
-   for(let i=open;i<Math.min(html.length,open+1800000);i++){
-    const c=html[i];
-    if(quoted){if(escape)escape=false;else if(c==='\\')escape=true;else if(c==='"')quoted=false;continue}
-    if(c==='"'){quoted=true;continue}
-    if(c==='{')depth++;
-    else if(c==='}'&&--depth===0){
-     try{results.push(JSON.parse(html.slice(open,i+1)))}catch{}
-     break;
-    }
+  for(let n=0;n<30;n++){
+   const at=html.indexOf(key,pos);if(at<0)break;pos=at+key.length;
+   const colon=html.indexOf(':',pos);if(colon<0||colon-pos>8)continue;
+   let begin=colon+1;while(/\s/.test(html[begin]||'')&&begin-colon<10)begin++;
+   const data=balancedJsonAt(html,begin);
+   if(data!==null){
+    if(key==='"edge_sidecar_to_children"')results.push({shortcode_media:{edge_sidecar_to_children:data}});
+    else if(key==='"carousel_media"')results.push({shortcode_media:{carousel_media:data}});
+    else results.push({[key.slice(1,-1)]:data});
    }
   }
+ }
+ for(const mark of ['window.__additionalDataLoaded(', 'window._sharedData =']){
+  const at=html.indexOf(mark);if(at<0)continue;
+  const begin=html.indexOf('{',at+mark.length);
+  const data=balancedJsonAt(html,begin);
+  if(data!==null)results.push(data);
  }
  return results;
 }
@@ -72,7 +86,7 @@ export function parseInstagramPhotoHtml(html){
  const blobs=[];
  const scripts=html.match(/<script\b[^>]*>[\s\S]*?<\/script>/gi)||[];
  for(const tag of scripts.slice(0,160)){
-  const raw=tag.replace(/^<script[^>]*>/i,'').replace(/<\/script>$/i,'').trim();
+  const raw=tag.replace(/^<script[^>]*>/i,'').replace(/<\/script>$/i,'').trim().replace(/^for\s*\(\s*;;\s*\)\s*;/,'');
   if(!raw||raw.length>2_000_000)continue;
   for(const candidate of [raw,raw.startsWith('window._sharedData =')?raw.slice(raw.indexOf('=')+1).replace(/;\s*$/,''):null]){
    if(!candidate)continue;
