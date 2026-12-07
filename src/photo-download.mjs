@@ -1,5 +1,5 @@
 // Safe gallery packaging. Source URLs must come from fresh platform inspection,
-// not from client parameters. A positive no-watermark verification is required.
+// not from client parameters. Original imagePost sources are distinct from preview.
 import {inspectMedia} from './inspect.mjs';
 const CDN=['tiktokcdn.com','tiktokcdn-us.com','tiktokcdn-eu.com','byteimg.com','douyincdn.com','douyincdn.cn','douyinpic.com','douyinpic.cn','snssdk.com'];
 const MAX_SINGLE=8*1024*1024,MAX_TOTAL=28*1024*1024;
@@ -60,9 +60,14 @@ export async function preparePhotoDownload(url,platform,indices,{inspect=inspect
   const selected=indices.map(index=>result.items.find(x=>x.index===index&&x.kind==='image'));
   if(selected.some(x=>!x))
    throw new PhotoDownloadError('PHOTO_SELECTION_CHANGED','Danh sách ảnh đã thay đổi, hãy phân tích lại.');
-  if(selected.some(x=>x.watermarkVerified!==true||x.downloadable!==true))
-   throw new PhotoDownloadError('PHOTO_NOT_WATERMARK_VERIFIED',
-    'Nguồn ảnh chưa được xác minh không watermark. Không tải bản chỉ có ảnh xem trước.');
+  // A first-party TikTok imagePost.imageURL is the post's source photo,
+  // not its preview. Do not require an imaginary platform watermark flag.
+  // Do not allow thumbnail-only records or client-supplied media URLs.
+  if(selected.some(x=>!(x.watermarkVerified===true&&x.downloadable===true) &&
+      !(platform==='tiktok'&&x.originalSourceKind==='imagePost.imageURL'&&
+        x.downloadable===true&&allowedImageSource(x.originalUrl))))
+   throw new PhotoDownloadError('PHOTO_ORIGINAL_UNAVAILABLE',
+    'Bài đăng chưa cung cấp ảnh gốc phù hợp; không dùng ảnh thu nhỏ để thay thế.');
   let total=0;const files=[];
   for(const photo of selected){
    // The original (not preview) URL must be explicitly supplied by a verified resolver.
