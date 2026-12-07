@@ -41,7 +41,8 @@ test('slideshow fallback tries slides first and returns all images',async()=>{
  assert.equal(result.ok,true);
  assert.equal(result.mediaCount,2);
  assert.equal(result.metadataSource,'share-slides');
- assert.equal(result.items[0].downloadable,false);
+ assert.equal(result.items[0].downloadable,true);
+ assert.equal(result.items[0].originalSourceKind,'douyin-post-image');
  assert.equal(visited.length,1);
 });
 test('photo route never reports video cover as a photo album',async()=>{
