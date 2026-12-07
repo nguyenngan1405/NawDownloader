@@ -49,3 +49,15 @@ test('recover sidecar JSON when wrapped by other bootstrap fields',()=>{
  const html='<script>var data={"irrelevant":1,"edge_sidecar_to_children":'+JSON.stringify(sidecar)+',"other":true}</script>';
  assert.equal(parseInstagramPhotoHtml(html).length,2);
 });
+
+test('read Instagram carousel_media with image_versions2 candidates and select largest available',()=>{
+ const fixture={xdt_api__v1__media__shortcode__web_info:{items:[{
+  carousel_media:[{image_versions2:{candidates:[
+   {width:300,height:300,url:'https://cdn.example/thumb.jpg'},
+   {width:1440,height:1440,url:'https://cdn.example/full.jpg'}]}},
+   {image_versions2:{candidates:[{width:1080,height:1350,url:'https://cdn.example/second.jpg'}]}}
+  ]
+ }]}};
+ assert.deepEqual(parseInstagramPhotoHtml(script(fixture)),
+  ['https://cdn.example/full.jpg','https://cdn.example/second.jpg']);
+});
