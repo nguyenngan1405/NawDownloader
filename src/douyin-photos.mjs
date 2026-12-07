@@ -3,6 +3,17 @@ const LIMIT=3_000_000;
 const isHttps=s=>{try{const u=new URL(s);return u.protocol==='https:'}catch{return false}};
 export function parseDouyinPhotos(html){
  const candidate=[];
+ const anchor=html.indexOf('window._ROUTER_DATA');
+ if(anchor>=0){
+   const start=html.indexOf('{',anchor);
+   let depth=0,quoted=false,escaped=false;
+   for(let i=start;i>=0&&i<Math.min(html.length,start+2_500_000);i++){
+     const ch=html[i];if(quoted){if(escaped)escaped=false;else if(ch==='\\\\')escaped=true;else if(ch==='"')quoted=false;continue}
+     if(ch==='"'){quoted=true;continue}
+     if(ch==='{')depth++;
+     if(ch==='}'&&--depth===0){try{candidate.push(JSON.parse(html.slice(start,i+1)))}catch{};break}
+   }
+ }
  const regexes=[
   /<script[^>]*id=["']RENDER_DATA["'][^>]*>([\s\S]*?)<\/script>/ig,
   /<script[^>]*id=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/ig,
@@ -19,11 +30,11 @@ export function parseDouyinPhotos(html){
    if(!node||typeof node!=='object'||level>25||seen.has(node))return;
    seen.add(node);
    // Douyin photo posts often contain images[] under aweme_detail.
-   const photos=node.images||node.image_list;
+   const photos=node.images||node.image_list||node.image_post_info?.images||node.imagePost?.images;
    if(Array.isArray(photos)&&photos.length&&photos.length<=60){
      for(const img of photos){
        if(!img||typeof img!=='object')continue;
-       const lists=[img.url_list,img.urlList,img.origin_image?.url_list,img.display_image?.url_list,img.download_url?.url_list,img.url?.url_list];
+       const lists=[img.url_list,img.urlList,img.origin_image?.url_list,img.display_image?.url_list,img.download_url?.url_list,img.url?.url_list,img.imageURL?.urlList,img.image_url?.url_list];
        const link=lists.find(Array.isArray)?.find(isHttps);
        if(link&&!found.some(p=>p.url===link))found.push({url:link});
      }
