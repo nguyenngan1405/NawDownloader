@@ -184,6 +184,19 @@ const server=http.createServer(async(req,res)=>{
 });
 if(process.env.NODE_ENV!=='test') server.listen(PORT,'0.0.0.0',()=>{
   console.log(`NAW listening on ${PORT}`);
+  if(process.env.RUN_DOUYIN_DIRECT_DIAGNOSTIC==='1'){
+    (async()=>{
+      const {downloadDouyinPlayback}=await import('./douyin-original.mjs');
+      for(const [label,url] of [['sample1','https://v.douyin.com/88Hp5953bwc/'],['sample2','https://v.douyin.com/DBjNZbXLVbc/']]){
+        try{
+          const file=await downloadDouyinPlayback(url);
+          console.info('[Douyin direct diagnostic]',JSON.stringify({label,ok:true,bytes:file.data.length,mime:file.mime}));
+        }catch(e){
+          console.info('[Douyin direct diagnostic]',JSON.stringify({label,ok:false,error:e?.code||'UNEXPECTED_ERROR'}));
+        }
+      }
+    })().catch(()=>{});
+  }
   if(process.env.RUN_DOUYIN_DIAGNOSTIC==='1'){
     (async()=>{
       const {resolveShareLink}=await import('./share-links.mjs');
