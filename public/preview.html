@@ -80,7 +80,13 @@ function chooseKind(kind){const photo=kind==='image';photoHelp.hidden=!photo;sha
 function setMode(){const mode=document.querySelector('input[name="mode"]:checked').value;const d=lastData;const names={video:'Video chất lượng cao nhất',audio:'Âm thanh M4A',images:'Album ảnh'};const supported=d&&['tiktok','douyin','facebook'].includes(d.platform)&&d.items?.some(x=>x.kind==='video');const audioReady=mode==='audio'&&supported;const videoReady=mode==='video'&&supported;const photoReady=mode==='images'&&photos.some(p=>p.checked);const download=document.querySelector('#download');download.disabled=!(audioReady||videoReady||photoReady);download.textContent=audioReady?'Tải âm thanh M4A':videoReady?'Tải video không logo':photoReady?'⬇️ Tải '+photos.filter(p=>p.checked).length+' ảnh':'Chọn ảnh để tải';document.querySelector('#selection').textContent='Đã chọn: '+names[mode]+'. '+(audioReady?'Có thể thử tách âm thanh từ video công khai; tùy khả năng truy cập của máy chủ.':videoReady?'Ưu tiên nguồn phát '+(d.platform==='douyin'?'Douyin':d.platform==='facebook'?'Facebook':'TikTok')+' không logo ở chất lượng cao nhất khả dụng. Không dùng bản gắn watermark.':(photoReady&&d?.platform==='tiktok'&&d.items?.some(x=>x.originalSourceKind==='imagePost.imageURL')?
 'Đã nhận diện ảnh gốc TikTok. Nhấn Chuẩn bị ảnh để chia sẻ sang Ảnh trên iPhone.':
 'Chỉ tải khi tìm được nguồn ảnh gốc, không dùng ảnh thu nhỏ.'));}
-document.querySelectorAll('input[name="mode"]').forEach(r=>r.addEventListener('change',setMode));setMode();
+document.querySelectorAll('input[name="mode"]').forEach(r=>r.addEventListener('change',()=>{
+  status.className='status';
+  status.textContent=r.value==='audio'?'Đã chuyển sang chế độ tải âm thanh M4A.':
+    r.value==='video'?'Đã chuyển sang chế độ tải video không logo.':
+    'Đã chuyển sang chế độ tải ảnh.';
+  setMode();
+}));setMode();
 function update(){pendingShare=null;sharePhotos.hidden=true;sharePhotos.disabled=true;const n=photos.filter(p=>p.checked).length;count.textContent=n+' / '+photos.length+' ảnh đã chọn';count.hidden=!photos.length;all.hidden=!photos.length;all.disabled=!photos.length;all.textContent=n===photos.length?'Bỏ chọn tất cả':'Chọn tất cả ảnh';if(lastData&&radios.images.checked)setMode()}
 function render(data){
 lastData=data;items.replaceChildren();photos=[];selectedImageIndices=[];downloadBar.hidden=true;photoHelp.hidden=true;sharePhotos.hidden=true;pendingShare=null;const kinds=(data.items||[]).map(x=>x.kind);
