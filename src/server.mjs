@@ -37,7 +37,11 @@ const server=http.createServer(async(req,res)=>{
       res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','content-security-policy':"default-src 'none'; img-src https:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",'x-content-type-options':'nosniff'});
       return res.end(html);
     }
-    if (req.method==='GET' && (path==='/' || path==='/health')) return json(res,200,{ok:true,name:'Naw Downloader',version:'0.3.0',status:'online',downloadReady:false});
+    if (req.method==='GET' && (path==='/' || path==='/health')) return json(res,200,{ok:true,name:'Naw Downloader',version:'0.4.0',status:'online',downloadReady:false});
+    if (req.method==='GET' && path==='/api/diagnostic/photo-sample') {
+      const result=await inspectMedia('https://www.tiktok.com/@banhanggiatot07/photo/7703363909855546645','tiktok');
+      return json(res,result.ok?200:422,result);
+    }
     if (req.method==='GET' && path==='/api/diagnostic/tiktok-sample') {
       const result=await inspectMedia('https://www.tiktok.com/@vdhiep2k1/video/7689794910924410132','tiktok');
       return json(res,result.ok?200:422,result);
@@ -61,6 +65,9 @@ const server=http.createServer(async(req,res)=>{
 if(process.env.NODE_ENV!=='test') server.listen(PORT,'0.0.0.0',()=>{
   console.log(`NAW listening on ${PORT}`);
   if (process.env.RUN_SAMPLE_DIAGNOSTIC==='1') {
+    inspectMedia('https://www.tiktok.com/@banhanggiatot07/photo/7703363909855546645','tiktok')
+      .then(result=>console.log('[Photo diagnostic result]', result.error || (result.ok?'OK '+result.mediaCount:'UNKNOWN')))
+      .catch(()=>console.error('[Photo diagnostic result] UNEXPECTED_ERROR'));
     inspectMedia('https://www.tiktok.com/@vdhiep2k1/video/7689794910924410132','tiktok')
       .then(result=>console.log('[Sample diagnostic result]', result.error || (result.ok?'OK':'UNKNOWN')))
       .catch(()=>console.error('[Sample diagnostic result] UNEXPECTED_ERROR'));
