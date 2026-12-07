@@ -64,3 +64,22 @@ test('an explicit watermark flag cannot be overridden by a format name',()=>{
  ]);
  assert.equal(choice.format_id,'clean-720');
 });
+
+test('TikTok play_addr sources are eligible without explicit watermark labels',()=>{
+ const chosen=chooseNoWatermarkFormat([
+  {format_id:'download_addr-0',format_note:'Download video',vcodec:'h264',height:2160,tbr:5000},
+  {format_id:'play_addr-0',format_note:'Play video',vcodec:'h264',height:720,tbr:1000},
+  {format_id:'h264_1280p_2400-0',format_note:'Direct video',vcodec:'h264',height:1280,tbr:2400}
+ ],'tiktok');
+ assert.equal(chosen?.format_id,'h264_1280p_2400-0');
+});
+test('Never select known-watermarked TikTok download address',()=>{
+ const chosen=chooseNoWatermarkFormat([
+  {format_id:'download_addr-0',format_note:'Download video, watermarked',vcodec:'h264',height:2160},
+  {format_id:'play_addr-0',format_note:'Play video',vcodec:'h264',height:1080}
+ ],'tiktok');
+ assert.equal(chosen?.format_id,'play_addr-0');
+});
+test('Do not mistake download_addr for playback even if called clean',()=>{
+ assert.equal(chooseNoWatermarkFormat([{format_id:'download_addr-0',format_note:'No watermark',vcodec:'h264',height:1080}],'tiktok'),null);
+});
