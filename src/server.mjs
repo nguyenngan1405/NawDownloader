@@ -43,6 +43,10 @@ const server=http.createServer(async(req,res)=>{
       return res.end(html);
     }
     if (req.method==='GET' && (path==='/' || path==='/health')) return json(res,200,{ok:true,name:'Naw Downloader',version:'0.5.0',status:'online',downloadReady:false});
+    if (req.method==='GET' && path==='/api/diagnostic/new-douyin-sample') {
+      const result=await inspectMedia('https://v.douyin.com/KkEnJpE1HEA/','douyin');
+      return json(res,result.ok?200:422,result);
+    }
     if (req.method==='GET' && path.startsWith('/api/diagnostic/case/')) {
       const id=path.slice('/api/diagnostic/case/'.length);
       const sample=sampleCases.find(x=>x.id===id);
@@ -84,6 +88,11 @@ const server=http.createServer(async(req,res)=>{
 });
 if(process.env.NODE_ENV!=='test') server.listen(PORT,'0.0.0.0',()=>{
   console.log(`NAW listening on ${PORT}`);
+  if(process.env.RUN_NEW_DOUYIN_DIAGNOSTIC==='1'){
+    inspectMedia('https://v.douyin.com/KkEnJpE1HEA/','douyin')
+      .then(result=>console.info('[New Douyin sample]',result.ok?'OK':result.error,result.detectedType||'unknown',result.mediaCount||0))
+      .catch(()=>console.error('[New Douyin sample] UNEXPECTED_ERROR'));
+  }
   if(process.env.RUN_SAMPLE_DIAGNOSTIC==='1'){
     // Render free has limited RAM and CPU. Running four yt-dlp subprocesses
     // concurrently causes false extraction failures; diagnose sequentially.
