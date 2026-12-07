@@ -70,3 +70,15 @@ test('Threads redirects to other domains are blocked',async()=>{
  const result=await inspectSocialMedia('https://www.threads.com/share/BAFWDEDGdD','threads',fetcher);
  assert.equal(result.error,'THREADS_UNSAFE_REDIRECT');
 });
+
+test('Threads OG video marks a candidate but never exposes video download URL',async()=>{
+ const fake=async()=>({ok:true,headers:{get:()=>null},body:(async function*(){
+  yield Buffer.from('<meta property="og:image" content="https://cdn.example/cover.jpg"><meta property="og:video" content="https://cdn.example/private.mp4"><meta property="og:video:type" content="video/mp4">');
+ })()});
+ const r=await inspectSocialMedia('https://www.threads.com/@test/post/abc','threads',fake);
+ assert.equal(r.ok,true);
+ assert.equal(r.detectedType,'unknown');
+ assert.equal(r.items[0].candidateMediaType,'video');
+ assert.equal(r.items[0].downloadable,false);
+ assert.equal(JSON.stringify(r).includes('private.mp4'),false);
+});
