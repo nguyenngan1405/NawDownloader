@@ -30,7 +30,7 @@ button:disabled{background:#aeb7cb;cursor:not-allowed}
 <div id="items" class="items" style="margin-top:14px"></div>
 <button type="button" id="download" disabled hidden style="margin-top:12px">Tải ảnh đã chọn</button>
 <button type="button" id="sharePhotos" hidden disabled style="margin-top:12px">Chia sẻ ảnh sang album Ảnh trên iPhone</button>
-<p id="photoHelp" class="muted" hidden>Trên iPhone, dùng “Chuẩn bị ảnh” rồi chạm “Chia sẻ ảnh” → chọn “Lưu hình ảnh”. Nếu chọn rất nhiều ảnh, hệ thống chuẩn bị từng nhóm để tránh đầy bộ nhớ. Muốn lưu hoàn toàn tự động cần Phím tắt iOS có quyền truy cập Ảnh.</p>
+<p id="photoHelp" class="muted" hidden>Trên iPhone, dùng “Chuẩn bị ảnh” rồi chạm “Chia sẻ ảnh” → chọn “Lưu hình ảnh”. Nếu chọn rất nhiều ảnh, hệ thống chuẩn bị từng nhóm để tránh đầy bộ nhớ. Chữ hoặc hình được người đăng chèn sẵn trong ảnh gốc có thể vẫn còn. Muốn lưu hoàn toàn tự động cần Phím tắt iOS có quyền truy cập Ảnh.</p>
 <p class="muted">Naw Downloader không tải khi chưa xác minh được nguồn không watermark. Ảnh đại diện bài đăng không thay thế ảnh/video gốc.</p></section>
 </main>
 <script>
@@ -71,11 +71,13 @@ input.addEventListener('input',()=>{
 let photos=[];let lastData=null;let pendingShare=null;let selectedImageIndices=[];const sharePhotos=document.querySelector('#sharePhotos'),photoHelp=document.querySelector('#photoHelp');const modeOptions=document.querySelector('#modeOptions');const radios=Object.fromEntries([...document.querySelectorAll('input[name="mode"]')].map(r=>[r.value,r]));
 function chooseKind(kind){const photo=kind==='image';photoHelp.hidden=!photo;sharePhotos.hidden=true;pendingShare=null;document.querySelector('#download').hidden=false;modeOptions.hidden=false;radios.images.closest('label').hidden=!photo;radios.video.closest('label').hidden=photo;radios.audio.closest('label').hidden=photo;radios[photo?'images':'video'].checked=true;setMode()}
 
-function setMode(){const mode=document.querySelector('input[name="mode"]:checked').value;const d=lastData;const names={video:'Video chất lượng cao nhất',audio:'Âm thanh M4A',images:'Album ảnh'};const supported=d&&['tiktok','douyin','facebook'].includes(d.platform)&&d.items?.some(x=>x.kind==='video');const audioReady=mode==='audio'&&supported;const videoReady=mode==='video'&&supported;const photoReady=mode==='images'&&photos.some(p=>p.checked);const download=document.querySelector('#download');download.disabled=!(audioReady||videoReady||photoReady);download.textContent=audioReady?'Tải âm thanh M4A':videoReady?'Tải video không logo':photoReady?'Chuẩn bị ảnh để lưu vào Ảnh':'Chọn ảnh để kiểm tra tải';document.querySelector('#selection').textContent='Đã chọn: '+names[mode]+'. '+(audioReady?'Có thể thử tách âm thanh từ video công khai; tùy khả năng truy cập của máy chủ.':videoReady?'Ưu tiên nguồn phát TikTok không logo ở chất lượng cao nhất khả dụng. Không dùng bản gắn watermark.':'Tệp tải chưa khả dụng vì chưa xác minh được nguồn không watermark.');}
+function setMode(){const mode=document.querySelector('input[name="mode"]:checked').value;const d=lastData;const names={video:'Video chất lượng cao nhất',audio:'Âm thanh M4A',images:'Album ảnh'};const supported=d&&['tiktok','douyin','facebook'].includes(d.platform)&&d.items?.some(x=>x.kind==='video');const audioReady=mode==='audio'&&supported;const videoReady=mode==='video'&&supported;const photoReady=mode==='images'&&photos.some(p=>p.checked);const download=document.querySelector('#download');download.disabled=!(audioReady||videoReady||photoReady);download.textContent=audioReady?'Tải âm thanh M4A':videoReady?'Tải video không logo':photoReady?'Chuẩn bị ảnh để lưu vào Ảnh':'Chọn ảnh để kiểm tra tải';document.querySelector('#selection').textContent='Đã chọn: '+names[mode]+'. '+(audioReady?'Có thể thử tách âm thanh từ video công khai; tùy khả năng truy cập của máy chủ.':videoReady?'Ưu tiên nguồn phát TikTok không logo ở chất lượng cao nhất khả dụng. Không dùng bản gắn watermark.':(photoReady&&d?.platform==='tiktok'&&d.items?.some(x=>x.originalSourceKind==='imagePost.imageURL')?
+'Đã nhận diện ảnh gốc TikTok. Nhấn Chuẩn bị ảnh để chia sẻ sang Ảnh trên iPhone.':
+'Chỉ tải khi tìm được nguồn ảnh gốc, không dùng ảnh thu nhỏ.'));}
 document.querySelectorAll('input[name="mode"]').forEach(r=>r.addEventListener('change',setMode));setMode();
 function update(){pendingShare=null;sharePhotos.hidden=true;sharePhotos.disabled=true;const n=photos.filter(p=>p.checked).length;count.textContent=n+' / '+photos.length+' ảnh đã chọn';count.hidden=!photos.length;all.hidden=!photos.length;all.disabled=!photos.length;all.textContent=n===photos.length?'Bỏ chọn tất cả':'Chọn tất cả ảnh';if(lastData&&radios.images.checked)setMode()}
 function render(data){
-lastData=data;items.replaceChildren();photos=[];photoHelp.hidden=true;sharePhotos.hidden=true;pendingShare=null;const kinds=(data.items||[]).map(x=>x.kind);
+lastData=data;items.replaceChildren();photos=[];selectedImageIndices=[];photoHelp.hidden=true;sharePhotos.hidden=true;pendingShare=null;const kinds=(data.items||[]).map(x=>x.kind);
 if(kinds.includes('preview')||!kinds.length||kinds.includes('image')&&kinds.includes('video')){document.querySelector('#download').hidden=true;modeOptions.hidden=true;document.querySelector('#selection').textContent=kinds.includes('preview')?'Đây mới là ảnh xem trước bài đăng; chưa có media gốc để tải.':'Bài đăng chứa nhiều loại nội dung hoặc chưa xác định được media gốc.'}
 else chooseKind(kinds.includes('image')&&!kinds.includes('video')?'image':'video');
 for(const item of (data.items||[])){
@@ -88,13 +90,16 @@ else {const note=document.createElement('p');note.className='muted';note.textCon
 items.append(el)
 }update();
 }
-form.addEventListener('submit',async e=>{e.preventDefault();if(isInspecting)return;clearTimeout(autoInspectTimer);isInspecting=true;paste.disabled=true;status.textContent='Đang phân tích...';items.replaceChildren();photos=[];lastData=null;photoHelp.hidden=true;sharePhotos.hidden=true;pendingShare=null;modeOptions.hidden=true;document.querySelector('#download').hidden=true;update();document.querySelector('#selection').textContent='Đang tự nhận diện loại nội dung...';
-try{const r=await fetch('/api/inspect',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:input.value})});const text=await r.text();let d;try{d=JSON.parse(text)}catch{throw new Error('Máy chủ trả dữ liệu không hợp lệ (HTTP '+r.status+').')}if(!r.ok||!d.ok){if(d.detectedType==='image'){modeOptions.hidden=true;document.querySelector('#download').hidden=true;document.querySelector('#selection').textContent='Đã xác định bài đăng ảnh. Chưa trích xuất được ảnh nên chưa thể tải.'}status.textContent=(d.message||'Không phân tích được nội dung')+' (HTTP '+r.status+'; mã: '+(d.error||'UNKNOWN')+')';if(d.detectedType!=='image')document.querySelector('#selection').textContent='Không lấy được dữ liệu để xác định nội dung. Vui lòng kiểm tra liên kết.';status.className='status error';return}render(d);status.textContent=(d.message||('Đã nhận diện '+d.mediaCount+' nội dung.'))+' Không cho phép tải xuống khi chưa xác minh được nguồn.';status.className='status'}
+form.addEventListener('submit',async e=>{e.preventDefault();if(isInspecting)return;clearTimeout(autoInspectTimer);isInspecting=true;paste.disabled=true;status.textContent='Đang phân tích...';items.replaceChildren();photos=[];selectedImageIndices=[];lastData=null;photoHelp.hidden=true;sharePhotos.hidden=true;pendingShare=null;modeOptions.hidden=true;document.querySelector('#download').hidden=true;update();document.querySelector('#selection').textContent='Đang tự nhận diện loại nội dung...';
+try{const r=await fetch('/api/inspect',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:input.value})});const text=await r.text();let d;try{d=JSON.parse(text)}catch{throw new Error('Máy chủ trả dữ liệu không hợp lệ (HTTP '+r.status+').')}if(!r.ok||!d.ok){if(d.detectedType==='image'){modeOptions.hidden=true;document.querySelector('#download').hidden=true;document.querySelector('#selection').textContent='Đã xác định bài đăng ảnh. Chưa trích xuất được ảnh nên chưa thể tải.'}status.textContent=(d.message||'Không phân tích được nội dung')+' (HTTP '+r.status+'; mã: '+(d.error||'UNKNOWN')+')';if(d.detectedType!=='image')document.querySelector('#selection').textContent='Không lấy được dữ liệu để xác định nội dung. Vui lòng kiểm tra liên kết.';status.className='status error';return}render(d);status.textContent=(d.message||('Đã nhận diện '+d.mediaCount+' nội dung.'))+
+ ((d.platform==='tiktok'&&d.items?.some(x=>x.originalSourceKind==='imagePost.imageURL'))?
+ ' Có thể thử tải ảnh gốc và chia sẻ sang Ảnh trên iPhone.':
+ ' Nội dung chưa có nguồn gốc phù hợp để tải.');status.className='status'}
 catch(err){status.textContent='Lỗi kết nối hoặc phản hồi: '+(err?.message||'Không xác định')+'. Kiểm tra trạng thái Render và thử lại.';status.className='status error'}
 finally{isInspecting=false;paste.disabled=false}});
 all.addEventListener('click',()=>{const mark=!photos.every(p=>p.checked);photos.forEach(p=>p.checked=mark);update()});
 async function prepareNextPhotoBatch(){
- const batch=selectedImageIndices.splice(0,6);
+ const batch=selectedImageIndices.slice(0,6);
  if(!batch.length){pendingShare=null;sharePhotos.hidden=true;status.textContent='Đã hoàn tất các nhóm ảnh đã chọn.';return;}
  const files=[];
  for(const index of batch){
@@ -108,6 +113,7 @@ async function prepareNextPhotoBatch(){
  if(!navigator.share||!navigator.canShare||!navigator.canShare({files})){
   throw new Error('Trình duyệt chưa hỗ trợ chia sẻ nhiều ảnh. Hãy mở bằng Safari trên iPhone.');
  }
+ selectedImageIndices.splice(0,batch.length);
  pendingShare=files;sharePhotos.hidden=false;sharePhotos.disabled=false;
  status.className='status';
  status.textContent='Đã chuẩn bị '+files.length+' ảnh. Nhấn “Chia sẻ ảnh sang album Ảnh” và chọn Lưu hình ảnh trong bảng chia sẻ iOS.'+
