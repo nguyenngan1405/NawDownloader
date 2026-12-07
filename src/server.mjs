@@ -4,6 +4,11 @@ import { readFile } from 'node:fs/promises';
 import { inspectMedia } from './inspect.mjs';
 import { sampleCases } from './samples.mjs';
 
+const socialSamples=[
+  {id:'instagram-post',platform:'instagram',url:'https://www.instagram.com/p/Dgmyz3bhu1f/'},
+  {id:'instagram-reel',platform:'instagram',url:'https://www.instagram.com/reel/DepD_o3yRkT/'},
+  {id:'threads-share',platform:'threads',url:'https://www.threads.com/share/BAFWDEDGdD'}
+];
 const PORT = Number(process.env.PORT || 3000);
 const MAX_BYTES = 8192;
 const providers = {
@@ -43,6 +48,13 @@ const server=http.createServer(async(req,res)=>{
       return res.end(html);
     }
     if (req.method==='GET' && (path==='/' || path==='/health')) return json(res,200,{ok:true,name:'Naw Downloader',version:'0.5.0',status:'online',downloadReady:false});
+    if (req.method==='GET' && path.startsWith('/api/diagnostic/social/')) {
+      const id=path.slice('/api/diagnostic/social/'.length);
+      const sample=socialSamples.find(x=>x.id===id);
+      if(!sample)return json(res,404,{ok:false,error:'SAMPLE_NOT_FOUND'});
+      const result=await inspectMedia(sample.url,sample.platform);
+      return json(res,result.ok?200:422,{sampleId:sample.id,...result});
+    }
     if (req.method==='GET' && path==='/api/diagnostic/new-douyin-sample') {
       const result=await inspectMedia('https://v.douyin.com/KkEnJpE1HEA/','douyin');
       return json(res,result.ok?200:422,result);
@@ -88,6 +100,13 @@ const server=http.createServer(async(req,res)=>{
 });
 if(process.env.NODE_ENV!=='test') server.listen(PORT,'0.0.0.0',()=>{
   console.log(`NAW listening on ${PORT}`);
+  if(process.env.RUN_SOCIAL_DIAGNOSTIC==='1'){
+    (async()=>{for(const sample of socialSamples){
+      try{const result=await inspectMedia(sample.url,sample.platform);
+        console.info('[Social regression]',sample.id,result.ok?'OK':result.error,result.detectedType||'unknown',result.mediaCount||0);
+      }catch{console.info('[Social regression]',sample.id,'UNEXPECTED_ERROR')}
+    }})().catch(()=>{});
+  }
   if(process.env.RUN_NEW_DOUYIN_DIAGNOSTIC==='1'){
     inspectMedia('https://v.douyin.com/KkEnJpE1HEA/','douyin')
       .then(result=>console.info('[New Douyin sample]',result.ok?'OK':result.error,result.detectedType||'unknown',result.mediaCount||0))
