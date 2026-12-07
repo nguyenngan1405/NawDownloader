@@ -22,8 +22,15 @@ export function parseTikTokPhotoHtml(html) {
           ...(img.display_image?.url_list||[]),...(img.downloadURL?.urlList||[]),
           ...(img.urlList||[])];
         const url=options.find(isHttpsUrl);
+        // imageURL is the photo post's source image, distinct from displayImage
+        // (preview) or video thumbnail. No watermark claim is inferred from URL.
+        const originals=[...(img.imageURL?.urlList||[]),...(img.imageUrl?.urlList||[]),
+          ...(img.image_url?.url_list||[])];
+        const original=originals.find(isHttpsUrl)||null;
         if(url && !found.some(x=>x.url===url)){
-          found.push({url,width:Number(img.imageWidth)||null,height:Number(img.imageHeight)||null});
+          const item={url,width:Number(img.imageWidth)||null,height:Number(img.imageHeight)||null};
+          if(original){item.originalUrl=original;item.originalSourceKind='imagePost.imageURL'}
+          found.push(item);
         }
       }
     }
@@ -105,6 +112,7 @@ export async function inspectTikTokPhotos(postUrl) {
   }
   return {ok:true,platform:'tiktok',mediaCount:photos.length,metadataSource:fallbackUsed||'photo-page',downloadReady:false,watermarkVerified:false,
     items:photos.map((p,i)=>({id:String(i+1),index:i+1,kind:'image',title:'Ảnh '+(i+1),
-      thumbnail:p.url,width:p.width,height:p.height,watermarkVerified:false,downloadable:false})),
-    message:'Đã nhận diện album ảnh. Chưa kiểm chứng nguồn không watermark nên chưa tải.'};
+      thumbnail:p.url,width:p.width,height:p.height,watermarkVerified:false,downloadable:!!p.originalUrl,
+      ...(p.originalUrl?{originalUrl:p.originalUrl,originalSourceKind:p.originalSourceKind}:{})})),
+    message:'Đã nhận diện ảnh gốc từ bài TikTok khi metadata cung cấp imageURL; ảnh xem trước không thay thế ảnh gốc. Không thể tự động bảo đảm nội dung ảnh không có logo được người đăng chèn.'};
 }
