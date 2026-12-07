@@ -9,19 +9,31 @@ let running=false;
 export class VideoDownloadError extends Error{
  constructor(code,message,status=422){super(message);this.code=code;this.status=status}
 }
-export function chooseNoWatermarkFormat(formats){
+export function chooseNoWatermarkFormat(formats,platform='tiktok'){
  if(!Array.isArray(formats))return null;
  const clean=formats.filter(f=>{
-  if(!f?.format_id||f.vcodec==='none'||!f.vcodec)return false;
-  const info=String(f.format_note||'')+' '+String(f.format_id||'');
-  const positive=/(?:no[\s_-]*watermark|without[\s_-]*watermark|watermark[\s_-]*free|no[\s_-]*logo)/i.test(info) || f.watermark===false || f.is_watermarked===false || f.has_watermark===false;
-  const negative=/(?:with[\s_-]*watermark|watermarked|has[\s_-]*logo)/i.test(info) || f.watermark===true || f.is_watermarked===true || f.has_watermark===true;
-  return positive&&!negative;
+  if(!f?.format_id||!f.vcodec||f.vcodec==='none')return false;
+  const id=String(f.format_id).toLowerCase();
+  const info=(String(f.format_note||'')+' '+id).toLowerCase();
+  // TikTok's download_addr can be watermarked while play_addr/direct variants
+  // can provide the playback asset without an overlaid TikTok logo.
+  const explicitlyMarked=f.watermark===true||f.is_watermarked===true||
+     f.has_watermark===true||/(?:watermarked|with[ _-]*watermark|has[ _-]*logo)/i.test(info);
+  if(explicitlyMarked)return false;
+  const positivelyClean=f.watermark===false||f.is_watermarked===false||
+    f.has_watermark===false||/(?:without[ _-]*watermark|no[ _-]*watermark|watermark[ _-]*free|no[ _-]*logo)/i.test(info);
+  // Prefer known TikTok playback assets, never marked download_addr URLs.
+  const tikTokPlay=platform==='tiktok'&&
+    (/^(?:play_addr|playaddr)(?:-|$)/i.test(id)||
+     (/^(?:h264|h265|bytevc1|hevc|avc1)[_-]/i.test(id)&&/direct video|playback|api/i.test(info)));
+  if(platform==='tiktok'&&/^download(?:_addr)?(?:-|$)/i.test(id))return false;
+  return positivelyClean||tikTokPlay;
  });
  clean.sort((a,b)=>(Number(b.height)||0)-(Number(a.height)||0)||
   (Number(b.tbr)||0)-(Number(a.tbr)||0));
  return clean[0]||null;
 }
+
 export async function prepareVideoDownload(url,platform,{executor,resolve=resolveShareLink}={}){
  if(!['tiktok','douyin','facebook'].includes(platform))
   throw new VideoDownloadError('VIDEO_PLATFORM_UNSUPPORTED','Nền tảng chưa hỗ trợ tải video.');
@@ -46,9 +58,9 @@ export async function prepareVideoDownload(url,platform,{executor,resolve=resolv
     noPlaylist:true,noCacheDir:true}, {timeout:25000,maxBuffer:5*1024*1024});
   }catch{throw new VideoDownloadError('VIDEO_METADATA_FAILED','Chưa đọc được metadata video công khai.')}
   if(Number(metadata.duration)>600)throw new VideoDownloadError('VIDEO_TOO_LONG','Bản miễn phí chỉ hỗ trợ video tối đa 10 phút.');
-  const variant=chooseNoWatermarkFormat(metadata.formats);
+  const variant=chooseNoWatermarkFormat(metadata.formats,platform);
   if(!variant)throw new VideoDownloadError('VIDEO_NO_CLEAN_SOURCE',
-    'Không tìm được nguồn video có dấu hiệu đáng tin cậy là không watermark. Không xuất bản có logo.');
+    'Không tìm thấy nguồn phát video không logo trong các định dạng TikTok trả về. Không dùng nguồn download_addr có thể gắn watermark.');
   dir=await mkdtemp(join(tmpdir(),'naw-video-'));
   const outfile=join(dir,'naw-video.%(ext)s');
   try{
