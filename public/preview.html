@@ -28,20 +28,20 @@ button:disabled{background:#aeb7cb;cursor:not-allowed}
 <div id="status" class="status" role="status">Hỗ trợ xem trước nội dung công khai từ TikTok, Douyin, Facebook, Instagram và Threads ở mức thử nghiệm. Có thể dán đoạn chia sẻ chứa đường dẫn; tải media chưa được kích hoạt.</div></section>
 <section><div class="actions"><strong>Nội dung tìm được</strong><button type="button" id="all" disabled hidden>Chọn tất cả ảnh</button><span id="count" class="muted" hidden>0 ảnh đã chọn</span></div>
 <div id="items" class="items" style="margin-top:14px"></div>
-<button type="button" id="download" disabled style="margin-top:12px">Tải ảnh đã chọn (chưa khả dụng)</button>
+<button type="button" id="download" disabled hidden style="margin-top:12px">Tải ảnh đã chọn (chưa khả dụng)</button>
 <p class="muted">Naw Downloader không tải khi chưa xác minh được nguồn không watermark. Ảnh đại diện bài đăng không thay thế ảnh/video gốc.</p></section>
 </main>
 <script>
 const form=document.querySelector('#form'),input=document.querySelector('#url'),status=document.querySelector('#status'),items=document.querySelector('#items'),all=document.querySelector('#all'),count=document.querySelector('#count'),inspect=document.querySelector('#inspect');
 let photos=[];let lastData=null;const modeOptions=document.querySelector('#modeOptions');const radios=Object.fromEntries([...document.querySelectorAll('input[name="mode"]')].map(r=>[r.value,r]));
-function chooseKind(kind){const photo=kind==='image';modeOptions.hidden=false;radios.images.closest('label').hidden=!photo;radios.video.closest('label').hidden=photo;radios.audio.closest('label').hidden=photo;radios[photo?'images':'video'].checked=true;setMode()}
+function chooseKind(kind){const photo=kind==='image';document.querySelector('#download').hidden=false;modeOptions.hidden=false;radios.images.closest('label').hidden=!photo;radios.video.closest('label').hidden=photo;radios.audio.closest('label').hidden=photo;radios[photo?'images':'video'].checked=true;setMode()}
 
 function setMode(){const mode=document.querySelector('input[name="mode"]:checked').value;const d=lastData;const names={video:'Video chất lượng cao nhất',audio:'Âm thanh MP3/M4A',images:'Album ảnh'};document.querySelector('#selection').textContent='Đã chọn: '+names[mode]+'. '+(d?'Dữ liệu xem trước đã nhận. ':'')+'Chức năng tải chưa khả dụng vì chưa xác minh nguồn không watermark.';document.querySelector('#download').textContent=mode==='video'?'Tải video (chưa khả dụng)':mode==='audio'?'Tải âm thanh (chưa khả dụng)':'Tải ảnh đã chọn (chưa khả dụng)';}
 document.querySelectorAll('input[name="mode"]').forEach(r=>r.addEventListener('change',setMode));setMode();
 function update(){const n=photos.filter(p=>p.checked).length;count.textContent=n+' / '+photos.length+' ảnh đã chọn';count.hidden=!photos.length;all.hidden=!photos.length;all.disabled=!photos.length;all.textContent=n===photos.length?'Bỏ chọn tất cả':'Chọn tất cả ảnh'}
 function render(data){
 lastData=data;items.replaceChildren();photos=[];const kinds=(data.items||[]).map(x=>x.kind);
-if(kinds.includes('preview')||!kinds.length){modeOptions.hidden=true;document.querySelector('#selection').textContent='Chỉ xem trước bài đăng; chưa xác định được media gốc.'}
+if(kinds.includes('preview')||!kinds.length){document.querySelector('#download').hidden=true;modeOptions.hidden=true;document.querySelector('#selection').textContent='Chỉ xem trước bài đăng; chưa xác định được media gốc.'}
 else chooseKind(kinds.includes('image')&&!kinds.includes('video')?'image':'video');
 for(const item of (data.items||[])){
 const el=document.createElement('article');el.className='media';
@@ -53,7 +53,7 @@ else {const note=document.createElement('p');note.className='muted';note.textCon
 items.append(el)
 }update();
 }
-form.addEventListener('submit',async e=>{e.preventDefault();inspect.disabled=true;status.textContent='Đang phân tích...';items.replaceChildren();photos=[];lastData=null;modeOptions.hidden=true;update();document.querySelector('#selection').textContent='Đang tự nhận diện loại nội dung...';
+form.addEventListener('submit',async e=>{e.preventDefault();inspect.disabled=true;status.textContent='Đang phân tích...';items.replaceChildren();photos=[];lastData=null;modeOptions.hidden=true;document.querySelector('#download').hidden=true;update();document.querySelector('#selection').textContent='Đang tự nhận diện loại nội dung...';
 try{const r=await fetch('/api/inspect',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:input.value})});const text=await r.text();let d;try{d=JSON.parse(text)}catch{throw new Error('Máy chủ trả dữ liệu không hợp lệ (HTTP '+r.status+').')}if(!r.ok||!d.ok){if(d.detectedType==='image'){chooseKind('image');document.querySelector('#selection').textContent='Đã xác định bài đăng ảnh. Chưa trích xuất được ảnh nên chưa thể tải.'}status.textContent=(d.message||'Không phân tích được nội dung')+' (HTTP '+r.status+'; mã: '+(d.error||'UNKNOWN')+')';if(d.detectedType!=='image')document.querySelector('#selection').textContent='Không lấy được dữ liệu để xác định nội dung. Vui lòng kiểm tra liên kết.';status.className='status error';return}render(d);status.textContent=(d.message||('Đã nhận diện '+d.mediaCount+' nội dung.'))+' Không cho phép tải xuống khi chưa xác minh được nguồn.';status.className='status'}
 catch(err){status.textContent='Lỗi kết nối hoặc phản hồi: '+(err?.message||'Không xác định')+'. Kiểm tra trạng thái Render và thử lại.';status.className='status error'}
 finally{inspect.disabled=false}});
