@@ -145,7 +145,8 @@ export async function inspectInstagramPhoto(url,fetcher=fetch){
   }catch{diagnostics.push({source:variant.includes('/embed/')?'embed':'post',error:'NETWORK_OR_PARSE_FAILED'})}
  }
  console.info('[Instagram photo diagnostic]',JSON.stringify(diagnostics));
- const accessDenied=diagnostics.length>0&&diagnostics.every(x=>x.http===401||x.http===403||x.http===429);
+ const pageDiagnostics=diagnostics.filter(x=>x.source==='post'||x.source==='embed');
+ const accessDenied=pageDiagnostics.length>0&&pageDiagnostics.every(x=>x.http===401||x.http===403||x.http===429);
  return {ok:false,platform:'instagram',detectedType:'unknown',error:accessDenied?'INSTAGRAM_PUBLIC_ACCESS_RESTRICTED':'INSTAGRAM_PHOTO_METADATA_UNAVAILABLE',
    message:accessDenied?'Instagram từ chối truy cập dữ liệu ảnh từ máy chủ. Không dùng ảnh bìa thay album.':'Đây có thể là bài ảnh Instagram nhưng máy chủ chưa lấy được metadata ảnh. Không thay ảnh bìa cho album.'};
 }
