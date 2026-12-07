@@ -50,3 +50,23 @@ test('Threads public URL is accepted but not presented as verified download',asy
  assert.equal(result.items[0].downloadable,false);
  assert.equal(result.downloadReady,false);
 });
+
+test('Threads share link resolves to a post without fetching unrelated sites',async()=>{
+ const paths=[];
+ const fetcher=async u=>{
+   paths.push(u);
+   if(u.includes('/share/'))return {status:302,headers:{get:()=> 'https://www.threads.com/@test/post/ABC'},ok:false};
+   return {status:200,ok:true,headers:{get:()=>null},body:(async function*(){
+     yield Buffer.from('<meta property="og:image" content="https://cdn.example/thumb.png"><meta property="og:title" content="Public"/>');
+   })()};
+ };
+ const result=await inspectSocialMedia('https://www.threads.com/share/BAFWDEDGdD','threads',fetcher);
+ assert.equal(result.ok,true);
+ assert.equal(result.items[0].kind,'preview');
+ assert.equal(paths.length,2);
+});
+test('Threads redirects to other domains are blocked',async()=>{
+ const fetcher=async()=>({status:302,headers:{get:()=> 'https://127.0.0.1/private'},ok:false});
+ const result=await inspectSocialMedia('https://www.threads.com/share/BAFWDEDGdD','threads',fetcher);
+ assert.equal(result.error,'THREADS_UNSAFE_REDIRECT');
+});
