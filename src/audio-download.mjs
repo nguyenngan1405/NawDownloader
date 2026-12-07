@@ -1,8 +1,11 @@
 // Download only audio from a public TikTok, Douyin or Facebook video.
 // Transcoding is delegated to yt-dlp/ffmpeg and bounded for Render free.
-import {mkdtemp,readdir,readFile,rm,stat} from 'node:fs/promises';
+import {mkdtemp,readdir,readFile,rm,stat,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
-import {join,basename} from 'node:path';
+import {join} from 'node:path';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+import {downloadDouyinPlayback} from './douyin-original.mjs';
 import {resolveShareLink} from './share-links.mjs';
 
 const MAX_BYTES=25*1024*1024;
@@ -10,7 +13,21 @@ let busy=false;
 export class AudioDownloadError extends Error{
  constructor(code,message,status=422){super(message);this.code=code;this.status=status}
 }
-export async function prepareAudioDownload(url,platform,{executor,resolve=resolveShareLink}={}){
+const execFileAsync=promisify(execFile);
+export async function convertDouyinMp4ToM4a(bytes,folder){
+ const input=join(folder,'douyin-source.mp4'),output=join(folder,'naw-audio.m4a');
+ await writeFile(input,bytes);
+ try{
+  await execFileAsync('ffmpeg',['-hide_banner','-loglevel','error','-nostdin',
+    '-y','-i',input,'-vn','-c:a','aac','-b:a','192k',output],
+    {timeout:30000,maxBuffer:512*1024});
+ }catch{throw new AudioDownloadError('AUDIO_CONVERSION_FAILED','Không thể trích xuất âm thanh từ video Douyin.')}
+ const meta=await stat(output).catch(()=>null);
+ if(!meta||meta.size<100||meta.size>MAX_BYTES)
+  throw new AudioDownloadError('AUDIO_SIZE_INVALID','Âm thanh Douyin không hợp lệ hoặc vượt 25 MB.');
+ return readFile(output);
+}
+export async function prepareAudioDownload(url,platform,{executor,resolve=resolveShareLink,douyinFetch=downloadDouyinPlayback,convert=convertDouyinMp4ToM4a}={}){
  if(!['tiktok','douyin','facebook'].includes(platform))
   throw new AudioDownloadError('AUDIO_PLATFORM_UNSUPPORTED','Nền tảng chưa hỗ trợ tách âm thanh.');
  if(busy)throw new AudioDownloadError('AUDIO_BUSY','Máy chủ miễn phí đang xử lý một tệp âm thanh khác.',429);
@@ -28,6 +45,14 @@ export async function prepareAudioDownload(url,platform,{executor,resolve=resolv
  let directory;
  try{
   directory=await mkdtemp(join(tmpdir(),'naw-audio-'));
+  if(platform==='douyin'){
+   let direct=null;
+   try{direct=await douyinFetch(url)}catch{}
+   if(direct?.data){
+    const audio=await convert(direct.data,directory);
+    return {data:audio,filename:'NawDownloader-audio.m4a',mime:'audio/mp4'};
+   }
+  }
   let execute=executor;
   if(!execute){try{({default:execute}=await import('youtube-dl-exec'))}
    catch{throw new AudioDownloadError('AUDIO_TOOL_MISSING','Chưa cài công cụ xử lý âm thanh trên Render.',503)}}
