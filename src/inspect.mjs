@@ -13,8 +13,24 @@ export async function inspectMedia(inputUrl, platform) {
       noPlaylist:true, noCheckCertificates:false, noCacheDir:true,
       ignoreErrors:false,
     }, {timeout:25000, maxBuffer:5*1024*1024});
-  } catch {
-    return {ok:false,error:'EXTRACTION_FAILED',message:'Không phân tích được đường dẫn; nội dung có thể bị giới hạn hoặc nền tảng thay đổi.'};
+  } catch (err) {
+    const diagnostic=String(err?.stderr || err?.message || err || '').slice(0,4000);
+    const reason=/python|env:.*python3|not found|ENOENT/i.test(diagnostic)
+      ? 'PYTHON_RUNTIME_MISSING'
+      : /403|429|blocked|sign.?in|login|captcha|cookies|challenge/i.test(diagnostic)
+      ? 'UPSTREAM_RESTRICTED'
+      : /timeout|timed out|ETIMEDOUT/i.test(diagnostic)
+      ? 'EXTRACTOR_TIMEOUT' : 'EXTRACTION_FAILED';
+    console.error('[TikTok inspector]', reason, diagnostic.slice(0,800).replace(/https?:\\/\\/\\S+/g,'[url]'));
+    return {ok:false,error:reason,
+      message:reason==='PYTHON_RUNTIME_MISSING'
+       ? 'Render thiếu Python cần để chạy yt-dlp.'
+       :reason==='UPSTREAM_RESTRICTED'
+       ? 'TikTok chặn hoặc yêu cầu xác thực truy cập từ máy chủ.'
+       :reason==='EXTRACTOR_TIMEOUT'
+       ? 'Hết thời gian phân tích video.'
+       :'Không phân tích được video TikTok.',
+      diagnostic:reason};
   }
   const entries=Array.isArray(metadata.entries)?metadata.entries:[metadata];
   const https=(s)=>typeof s==='string' && /^https:\/\/[^\s]+$/i.test(s)?s:null;
