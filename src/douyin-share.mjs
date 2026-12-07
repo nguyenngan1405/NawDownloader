@@ -38,7 +38,7 @@ function findAweme(root,depth=0,seen=new Set()){
 // This is separate from the preview (thumbnail) URL. Keep URLs server-side.
 export function parseDouyinPlaybackSources(html){
  const roots=[extractBalancedJson(html,'window._ROUTER_DATA'),extractBalancedJson(html,'_ROUTER_DATA')];
- const m=html.match(/<script[^>]*id=["']RENDER_DATA["'][^>]*>([\\s\\S]*?)<\\/script>/i);
+ const m=html.match(/<script[^>]*id=["']RENDER_DATA["'][^>]*>([\s\S]*?)<\/script>/i);
  if(m)for(const raw of [m[1],(()=>{try{return decodeURIComponent(m[1])}catch{return ''}})()]){
   try{roots.push(JSON.parse(raw));break}catch{}
  }
