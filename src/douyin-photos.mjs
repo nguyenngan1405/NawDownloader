@@ -8,7 +8,7 @@ function mediaIdentityFromUrl(raw){
    // transformations, e.g. /image-id~tplv-*.image?signed-query.
    const path=u.pathname.split('~tplv-')[0];
    const basename=path.split('/').at(-1)||'';
-   const trusted=/(^|\\.)(douyinpic\\.com|douyincdn\\.com|douyincdn\\.cn|byteimg\\.com|snssdk\\.com)$/i.test(u.hostname);
+   const trusted=/(^|\.)(douyinpic\.com|douyincdn\.com|douyincdn\.cn|byteimg\.com|snssdk\.com)$/i.test(u.hostname);
    if(trusted&&path.length>28&&basename.length>16)return 'douyin-path:'+path;
  }catch{}
  return null;
