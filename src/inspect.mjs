@@ -15,7 +15,9 @@ export async function inspectMedia(inputUrl, platform) {
     const photo=await inspectDouyinPhotos(inputUrl);
     if(photo.ok)return photo;
     const fallback=await inspectDouyinSharePage(inputUrl,'image');
-    return fallback.ok?fallback:photo;
+    if(fallback.ok)return fallback;
+    return {...photo,error:'DOUYIN_PUBLIC_METADATA_UNAVAILABLE',detectedType:'image',
+      message:'Đã xác định bài ảnh Douyin nhưng cả trang chính và trang chia sẻ công khai đều không cung cấp danh sách ảnh cho máy chủ. Không dùng ảnh bìa thay cho album.'};
   }
   if (platform==='douyin' && expanded.detectedType==='video') {
     const ssr=await inspectDouyinSharePage(inputUrl,'video');
@@ -50,7 +52,7 @@ export async function inspectMedia(inputUrl, platform) {
       message:reason==='PYTHON_RUNTIME_MISSING'
        ? 'Render thiếu Python cần để chạy yt-dlp.'
        :reason==='UPSTREAM_RESTRICTED'
-       ? 'TikTok chặn hoặc yêu cầu xác thực truy cập từ máy chủ.'
+       ? platform+' yêu cầu phiên truy cập hợp lệ hoặc hạn chế truy cập từ máy chủ.'
        :reason==='EXTRACTOR_TIMEOUT'
        ? 'Hết thời gian phân tích video.'
        :'Không phân tích được video '+platform+'.',
