@@ -61,48 +61,55 @@ export function parseDouyinShareMetadata(html,postType='video'){
  return {ok:false,error:'DOUYIN_SHARE_METADATA_UNAVAILABLE',detectedType:postType,
    message:'Trang chia sẻ Douyin không cung cấp metadata media đầy đủ.'};
 }
-export async function inspectDouyinSharePage(url,postType='video'){
+export async function inspectDouyinSharePage(url,postType='video',fetcher=fetch){
  const u=new URL(url);
- const match=u.pathname.match(/\/(?:video|note)\/(\d{8,25})/);
+ const match=u.pathname.match(/\/(?:video|note|slides)\/(\d{8,25})/);
  if(!match)return {ok:false,error:'DOUYIN_ID_MISSING',detectedType:postType};
  const kind=postType==='image'?'note':'video';
- const endpoint=new URL('https://www.iesdouyin.com/share/'+kind+'/'+match[1]+'/');
- if(!hosts.has(endpoint.hostname))return {ok:false,error:'UNTRUSTED_HOST'};
+ // Douyin slides have a separate mobile page that sometimes contains the real image data.
+ const paths=postType==='image'?['slides','note']:['video'];
  const baseHeaders={
-   'user-agent':'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36',
-   accept:'text/html,application/xhtml+xml','accept-language':'zh-CN,zh;q=0.9'
+  'user-agent':'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36',
+  accept:'text/html,application/xhtml+xml','accept-language':'zh-CN,zh;q=0.9'
  };
  const read=async resp=>{
    if(Number(resp.headers.get('content-length')||0)>3_000_000)return null;
    const chunks=[];let total=0;
-   for await(const chunk of resp.body){total+=chunk.length;if(total>3_000_000)return null;chunks.push(chunk)}
+   for await(const chunk of resp.body){total+=chunk.length;if(total>3_000_000)return null;chunks.push(Buffer.from(chunk))}
    return Buffer.concat(chunks).toString('utf8');
  };
- try{
-   let response=await fetch(endpoint.href,{redirect:'manual',signal:AbortSignal.timeout(12000),headers:baseHeaders});
-   if(!response.ok){
-     console.info('[Douyin share page]',kind,'HTTP',response.status);
-     return {ok:false,error:'DOUYIN_SHARE_RESTRICTED',detectedType:postType,httpStatus:response.status};
-   }
-   let html=await read(response);
-   if(html===null)return {ok:false,error:'RESPONSE_TOO_LARGE',detectedType:postType};
-   let result=parseDouyinShareMetadata(html,postType);
-   const sessionCookie=response.headers.get('set-cookie')?.match(/(?:^|[;,]\\s*)(ttwid=[^;\\s,]+)/i)?.[1];
-   if(!result.ok&&sessionCookie){
-     // Retry once with only an anonymous session cookie set by Douyin itself.
-     const next=await fetch(endpoint.href,{redirect:'manual',signal:AbortSignal.timeout(12000),
-       headers:{...baseHeaders,cookie:sessionCookie}});
-     if(next.ok){
-       const second=await read(next);
-       if(second!==null){html=second;result=parseDouyinShareMetadata(html,postType)}
+ const failures=[];
+ for(const path of paths){
+   const endpoint=new URL('https://www.iesdouyin.com/share/'+path+'/'+match[1]+'/');
+   if(!hosts.has(endpoint.hostname))return {ok:false,error:'UNTRUSTED_HOST'};
+   try{
+     const response=await fetcher(endpoint.href,{redirect:'manual',signal:AbortSignal.timeout(12000),headers:baseHeaders});
+     if(!response.ok){failures.push(path+':HTTP_'+response.status);continue}
+     let html=await read(response);
+     if(html===null){failures.push(path+':TOO_LARGE');continue}
+     let result=parseDouyinShareMetadata(html,postType);
+     if(result.ok&&postType==='image'&&!(result.items||[]).every(item=>item.kind==='image'))result={ok:false,error:'NOT_IMAGE_ALBUM'};
+     const setCookie=response.headers.get('set-cookie')||'';
+     const sessionCookie=setCookie.match(/(?:^|[;,]\s*)(ttwid=[^;\s,]+)/i)?.[1];
+     if(!result.ok&&sessionCookie){
+       const retry=await fetcher(endpoint.href,{redirect:'manual',signal:AbortSignal.timeout(12000),
+         headers:{...baseHeaders,cookie:sessionCookie}});
+       if(retry.ok){
+         const text=await read(retry);
+         if(text!==null){
+           html=text;result=parseDouyinShareMetadata(html,postType);
+           if(result.ok&&postType==='image'&&!(result.items||[]).every(item=>item.kind==='image'))result={ok:false,error:'NOT_IMAGE_ALBUM'};
+         }
+       }
      }
-   }
-   if(!result.ok){
-     console.info('[Douyin share metadata]',kind,JSON.stringify({
-       hasRouter:html.includes('_ROUTER_DATA'),hasRender:html.includes('RENDER_DATA'),
-       hasVideoInfo:html.includes('videoInfoRes'),hasImages:html.includes('image_post_info'),
-       receivedSessionCookie:Boolean(sessionCookie),htmlBytes:Buffer.byteLength(html)}));
-   }
-   return result;
- }catch{return {ok:false,error:'DOUYIN_SHARE_NETWORK_FAILED',detectedType:postType}}
+     if(result.ok)return {...result,metadataSource:'share-'+path};
+     failures.push(path+':'+(result.error||'MISSING_METADATA'));
+     console.info('[Douyin photo sources]',path,JSON.stringify({
+       hasRouter:html.includes('_ROUTER_DATA'),hasImages:html.includes('image_post_info'),
+       hasVideoInfo:html.includes('videoInfoRes'),htmlBytes:Buffer.byteLength(html)}));
+   }catch{failures.push(path+':NETWORK_FAILED')}
+ }
+ return {ok:false,error:'DOUYIN_SHARE_METADATA_UNAVAILABLE',detectedType:postType,
+   message:'Các trang chia sẻ Douyin không trả danh sách ảnh trong dữ liệu truy cập được.',
+   sourcesChecked:paths,sourceResults:failures};
 }
