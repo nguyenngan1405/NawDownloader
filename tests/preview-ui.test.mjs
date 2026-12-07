@@ -45,7 +45,7 @@ test('select 15 photos yields exactly 15 files in one share payload',async()=>{
  const selection=Array.from({length:15},(_,i)=>i+1);
  const ctx={
   selectedImageIndices:[...selection],pendingShare:null,pendingShareCount:0,
-  sharePhotos,status,input:{value:'https://vt.tiktok.com/example/'},
+  sharePhotos,status,input:{value:'https://vt.tiktok.com/example/'},lastData:{snapshotId:'test-snapshot'},
   File:class FakeFile{constructor(data,name,options){this.data=data;this.name=name;this.type=options.type}},
   navigator:{share:async()=>{},canShare:({files})=>files.length===15},
   fetch:async(_url,options)=>{
@@ -74,7 +74,7 @@ test('missing image must not open a partial share payload',async()=>{
   selectedImageIndices:Array.from({length:15},(_,i)=>i+1),
   pendingShare:null,pendingShareCount:0,
   sharePhotos:{hidden:true,disabled:true},status:{textContent:'',className:''},
-  input:{value:'https://vt.tiktok.com/example/'},
+  input:{value:'https://vt.tiktok.com/example/'},lastData:{snapshotId:'test-snapshot'},
   File:class FakeFile{constructor(d,n){this.name=n}},
   navigator:{canShare:()=>true,share:async()=>{throw Error('Must not share')}},
   fetch:async()=>{
