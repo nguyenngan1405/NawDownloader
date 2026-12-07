@@ -9,7 +9,12 @@ export async function inspectMedia(inputUrl, platform) {
   const expanded=await expandTikTokShortLink(inputUrl);
   if(!expanded.ok) return {ok:false,error:expanded.error,message:expanded.message||'Không mở rộng được liên kết TikTok.'};
   inputUrl=expanded.url;
-  if (new URL(inputUrl).pathname.includes('/photo/')) return inspectTikTokPhotos(inputUrl);
+  if (new URL(inputUrl).pathname.includes('/photo/')) {
+    const result=await inspectTikTokPhotos(inputUrl);
+    return {...result, detectedType:'image', resolvedShortLink:expanded.shortLink,
+      message:result.ok?result.message:
+      'Đã nhận diện đây là bài đăng ảnh TikTok, nhưng chưa lấy được danh sách ảnh. '+(result.message||'')};
+  }
   let yt;
   try { ({default:yt}=await import('youtube-dl-exec')); }
   catch {return {ok:false,error:'EXTRACTOR_UNAVAILABLE',message:'Chưa cài đặt công cụ yt-dlp trên máy chủ.'};}
@@ -57,7 +62,7 @@ export async function inspectMedia(inputUrl, platform) {
       downloadable:false
     };
   });
-  return {ok:true,platform,items,mediaCount:items.length,
+  return {ok:true,platform,detectedType:'video',items,mediaCount:items.length,
     downloadReady:false,watermarkVerified:false,
     message:'Đã phân tích metadata, chưa xác minh được bản gốc không watermark. Không cấp đường dẫn tải.'};
 }
