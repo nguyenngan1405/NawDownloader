@@ -31,7 +31,7 @@ export function parseTikTokPhotoHtml(html) {
     else {for(const [k,v] of Object.entries(node).slice(0,250))if(k!=='stats'&&k!=='comment')walk(v,depth+1)}
   }
   for(const obj of candidates)walk(obj);
-  return found.slice(0,35);
+  return found;
 }
 export async function inspectTikTokPhotos(postUrl) {
   const parsed=new URL(postUrl);
