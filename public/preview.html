@@ -22,10 +22,10 @@ button:disabled{background:#aeb7cb;cursor:not-allowed}
 <body><main>
 <header><span class="logo">NAW</span><div><h1>Naw Downloader</h1><small>Xem trước nội dung · phiên bản thử nghiệm</small></div></header>
 <section><strong>Nhập liên kết bài đăng</strong>
-<form id="form"><input id="url" type="url" placeholder="Dán link TikTok..." required pattern="https://.*"><button type="submit" id="inspect">Phân tích</button></form>
+<form id="form"><input id="url" type="text" placeholder="Dán link TikTok, Douyin hoặc nội dung chia sẻ..." required maxlength="4096" autocomplete="off"><button type="submit" id="inspect">Phân tích</button></form>
 <div class="mode" id="modeOptions" role="group" aria-label="Chọn định dạng tải" hidden><label><input type="radio" name="mode" value="video" checked> 🎬 Video chất lượng cao nhất</label><label><input type="radio" name="mode" value="audio"> 🎵 Âm thanh MP3/M4A</label><label><input type="radio" name="mode" value="images"> 🖼️ Chọn ảnh</label></div>
 <div id="selection" class="muted" style="margin:12px 0">Tự nhận diện ảnh hoặc video sau khi phân tích liên kết.</div>
-<div id="status" class="status" role="status">Hiện chỉ hỗ trợ phân tích TikTok. Chức năng tải nội dung chưa được kích hoạt.</div></section>
+<div id="status" class="status" role="status">Hỗ trợ phân tích TikTok và Douyin công khai ở mức thử nghiệm. Có thể dán đoạn chia sẻ chứa đường dẫn; tải media chưa được kích hoạt.</div></section>
 <section><div class="actions"><strong>Nội dung tìm được</strong><button type="button" id="all" disabled>Chọn tất cả ảnh</button><span id="count" class="muted">0 ảnh đã chọn</span></div>
 <div id="items" class="items" style="margin-top:14px"></div>
 <button type="button" id="download" disabled style="margin-top:12px">Tải ảnh đã chọn (chưa khả dụng)</button>
