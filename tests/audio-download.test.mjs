@@ -40,3 +40,18 @@ test('audio rejects output larger than 25MB',async()=>{
  await assert.rejects(()=>prepareAudioDownload(clean,'tiktok',{executor,resolve}),
   err=>err.code==='AUDIO_SIZE_INVALID');
 });
+
+test('Douyin audio uses first-party playback MP4 and ffmpeg converter before yt-dlp',async()=>{
+ let ytCalled=false,convertCalled=false;
+ const original=Buffer.alloc(1024,1),output=Buffer.alloc(512,2);
+ const result=await prepareAudioDownload('https://v.douyin.com/88Hp5953bwc/','douyin',{
+  resolve:async()=>({ok:true,url:'https://www.douyin.com/share/video/7715778196449753765/',detectedType:'video'}),
+  douyinFetch:async()=>({data:original,mime:'video/mp4'}),
+  convert:async(bytes)=>{convertCalled=true;assert.deepEqual(bytes,original);return output},
+  executor:async()=>{ytCalled=true;throw Error('yt-dlp blocked')}
+ });
+ assert.equal(result.mime,'audio/mp4');
+ assert.deepEqual(result.data,output);
+ assert.equal(convertCalled,true);
+ assert.equal(ytCalled,false);
+});
