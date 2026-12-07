@@ -1,5 +1,6 @@
 import http from 'node:http';
 import { URL } from 'node:url';
+import { inspectMedia } from './inspect.mjs';
 
 const PORT = Number(process.env.PORT || 3000);
 const MAX_BYTES = 8192;
@@ -30,14 +31,18 @@ function classify(input) {
 const server=http.createServer(async(req,res)=>{
   try {
     const path=new URL(req.url || '/', 'http://localhost').pathname;
-    if (req.method==='GET' && (path==='/' || path==='/health')) return json(res,200,{ok:true,name:'Naw Downloader',version:'0.1.0',status:'online',downloadReady:false});
+    if (req.method==='GET' && (path==='/' || path==='/health')) return json(res,200,{ok:true,name:'Naw Downloader',version:'0.2.0',status:'online',downloadReady:false});
     if (req.method==='GET' && path==='/api/capabilities') return json(res,200,{ok:true,platforms:Object.keys(providers),photoSelection:true,highestAvailableQuality:true,noWatermarkRequired:true,downloadReady:false,notes:'Only URL validation is implemented. No extraction or no-watermark verification yet.'});
-    if (req.method==='POST' && path==='/api/resolve') {
+    if (req.method==='POST' && (path==='/api/resolve' || path==='/api/inspect')) {
       let raw='';
       for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>MAX_BYTES) return json(res,413,{ok:false,error:'REQUEST_TOO_LARGE'})}
       let body;try {body=JSON.parse(raw)}catch{return json(res,400,{ok:false,error:'INVALID_JSON'})}
       const result=classify(body?.url);
       if(result.error)return json(res,400,{ok:false,error:result.error});
+      if (path==='/api/inspect') {
+        const inspected=await inspectMedia(result.url,result.platform);
+        return json(res,inspected.ok?200:inspected.error==='INSPECTOR_NOT_CONFIGURED'?501:422,inspected);
+      }
       return json(res,501,{ok:false,platform:result.platform,error:'EXTRACTOR_NOT_CONFIGURED',message:'Chưa có bộ xử lý được kiểm thử để tải không watermark; không trả về tệp có watermark.',media:[]});
     }
     return json(res,404,{ok:false,error:'NOT_FOUND'});
