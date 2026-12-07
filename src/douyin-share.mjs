@@ -70,7 +70,7 @@ export function parseDouyinShareMetadata(html,postType='video'){
  }
  const images=parseDouyinPhotos(html);
  if(images.length)return {ok:true,platform:'douyin',detectedType:'image',mediaCount:images.length,downloadReady:false,watermarkVerified:false,
-   items:images.map((x,i)=>({id:String(i+1),index:i+1,kind:'image',title:'Ảnh '+(i+1),thumbnail:x.url,watermarkVerified:false,downloadable:false}))};
+   items:images.map((x,i)=>({id:String(i+1),index:i+1,kind:'image',title:'Ảnh '+(i+1),thumbnail:x.url,watermarkVerified:false,downloadable:!!x.originalUrl,...(x.originalUrl?{originalUrl:x.originalUrl,originalSourceKind:x.originalSourceKind}:{})}))};
  for(const root of candidates){
    const aweme=findAweme(root);
    if(!aweme)continue;
