@@ -10,7 +10,7 @@ export async function inspectMedia(inputUrl, platform) {
   try {
     metadata=await yt(inputUrl,{
       dumpSingleJson:true, skipDownload:true, noWarnings:true,
-      noPlaylist:true, noCheckCertificates:false, noCacheDir:true,
+      noPlaylist:true, noCacheDir:true,
       ignoreErrors:false,
     }, {timeout:25000, maxBuffer:5*1024*1024});
   } catch (err) {
