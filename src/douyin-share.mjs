@@ -68,13 +68,41 @@ export async function inspectDouyinSharePage(url,postType='video'){
  const kind=postType==='image'?'note':'video';
  const endpoint=new URL('https://www.iesdouyin.com/share/'+kind+'/'+match[1]+'/');
  if(!hosts.has(endpoint.hostname))return {ok:false,error:'UNTRUSTED_HOST'};
- let resp;try{
-  resp=await fetch(endpoint.href,{redirect:'manual',signal:AbortSignal.timeout(13000),
-    headers:{'user-agent':'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36','accept':'text/html,application/xhtml+xml','accept-language':'zh-CN,zh;q=0.9'}});
-  if(!resp.ok)return {ok:false,error:'DOUYIN_SHARE_RESTRICTED',detectedType:postType,httpStatus:resp.status};
-  if(Number(resp.headers.get('content-length')||0)>3_000_000)return {ok:false,error:'RESPONSE_TOO_LARGE',detectedType:postType};
-  const chunks=[];let total=0;
-  for await(const chunk of resp.body){total+=chunk.length;if(total>3_000_000)return {ok:false,error:'RESPONSE_TOO_LARGE',detectedType:postType};chunks.push(chunk)}
-  return parseDouyinShareMetadata(Buffer.concat(chunks).toString('utf8'),postType);
+ const baseHeaders={
+   'user-agent':'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36',
+   accept:'text/html,application/xhtml+xml','accept-language':'zh-CN,zh;q=0.9'
+ };
+ const read=async resp=>{
+   if(Number(resp.headers.get('content-length')||0)>3_000_000)return null;
+   const chunks=[];let total=0;
+   for await(const chunk of resp.body){total+=chunk.length;if(total>3_000_000)return null;chunks.push(chunk)}
+   return Buffer.concat(chunks).toString('utf8');
+ };
+ try{
+   let response=await fetch(endpoint.href,{redirect:'manual',signal:AbortSignal.timeout(12000),headers:baseHeaders});
+   if(!response.ok){
+     console.info('[Douyin share page]',kind,'HTTP',response.status);
+     return {ok:false,error:'DOUYIN_SHARE_RESTRICTED',detectedType:postType,httpStatus:response.status};
+   }
+   let html=await read(response);
+   if(html===null)return {ok:false,error:'RESPONSE_TOO_LARGE',detectedType:postType};
+   let result=parseDouyinShareMetadata(html,postType);
+   const sessionCookie=response.headers.get('set-cookie')?.match(/(?:^|[;,]\\s*)(ttwid=[^;\\s,]+)/i)?.[1];
+   if(!result.ok&&sessionCookie){
+     // Retry once with only an anonymous session cookie set by Douyin itself.
+     const next=await fetch(endpoint.href,{redirect:'manual',signal:AbortSignal.timeout(12000),
+       headers:{...baseHeaders,cookie:sessionCookie}});
+     if(next.ok){
+       const second=await read(next);
+       if(second!==null){html=second;result=parseDouyinShareMetadata(html,postType)}
+     }
+   }
+   if(!result.ok){
+     console.info('[Douyin share metadata]',kind,JSON.stringify({
+       hasRouter:html.includes('_ROUTER_DATA'),hasRender:html.includes('RENDER_DATA'),
+       hasVideoInfo:html.includes('videoInfoRes'),hasImages:html.includes('image_post_info'),
+       receivedSessionCookie:Boolean(sessionCookie),htmlBytes:Buffer.byteLength(html)}));
+   }
+   return result;
  }catch{return {ok:false,error:'DOUYIN_SHARE_NETWORK_FAILED',detectedType:postType}}
 }
