@@ -83,3 +83,20 @@ test('Never select known-watermarked TikTok download address',()=>{
 test('Do not mistake download_addr for playback even if called clean',()=>{
  assert.equal(chooseNoWatermarkFormat([{format_id:'download_addr-0',format_note:'No watermark',vcodec:'h264',height:1080}],'tiktok'),null);
 });
+
+test('real TikTok 720p bytevc1 bitrateInfo formats without notes are eligible',()=>{
+ const actual=[
+  {format_id:'bytevc1_720p_382963-0',format_note:'',height:720,vcodec:'h265',tbr:383},
+  {format_id:'bytevc1_720p_382963-1',format_note:'',height:720,vcodec:'h265',tbr:383},
+  {format_id:'h264_540p_899964-0',format_note:'',height:576,vcodec:'h264',tbr:900},
+  {format_id:'bytevc1_540p_356081-0',format_note:'',height:576,vcodec:'h265',tbr:356}
+ ];
+ const selected=chooseNoWatermarkFormat(actual,'tiktok');
+ assert.equal(selected?.format_id,'bytevc1_720p_382963-0');
+});
+test('watermarked bitrateInfo variants stay excluded',()=>{
+ assert.equal(chooseNoWatermarkFormat([
+   {format_id:'bytevc1_720p_382963-0',format_note:'watermarked',vcodec:'h264',height:720},
+   {format_id:'h264_540p_899964-0',format_note:'',vcodec:'h264',height:576}
+ ],'tiktok')?.format_id,'h264_540p_899964-0');
+});
