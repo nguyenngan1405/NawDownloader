@@ -1,5 +1,6 @@
 import http from 'node:http';
 import { URL } from 'node:url';
+import { readFile } from 'node:fs/promises';
 import { inspectMedia } from './inspect.mjs';
 
 const PORT = Number(process.env.PORT || 3000);
@@ -31,12 +32,17 @@ function classify(input) {
 const server=http.createServer(async(req,res)=>{
   try {
     const path=new URL(req.url || '/', 'http://localhost').pathname;
-    if (req.method==='GET' && (path==='/' || path==='/health')) return json(res,200,{ok:true,name:'Naw Downloader',version:'0.2.0',status:'online',downloadReady:false});
+    if (req.method==='GET' && path==='/preview') {
+      const html=await readFile(new URL('../public/preview.html',import.meta.url));
+      res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','content-security-policy':"default-src 'none'; img-src https:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",'x-content-type-options':'nosniff'});
+      return res.end(html);
+    }
+    if (req.method==='GET' && (path==='/' || path==='/health')) return json(res,200,{ok:true,name:'Naw Downloader',version:'0.3.0',status:'online',downloadReady:false});
     if (req.method==='GET' && path==='/api/diagnostic/tiktok-sample') {
       const result=await inspectMedia('https://www.tiktok.com/@vdhiep2k1/video/7689794910924410132','tiktok');
       return json(res,result.ok?200:422,result);
     }
-    if (req.method==='GET' && path==='/api/capabilities') return json(res,200,{ok:true,platforms:Object.keys(providers),photoSelection:true,highestAvailableQuality:true,noWatermarkRequired:true,downloadReady:false,notes:'Only URL validation is implemented. No extraction or no-watermark verification yet.'});
+    if (req.method==='GET' && path==='/api/capabilities') return json(res,200,{ok:true,platforms:Object.keys(providers),photoSelectionPreview:true,highestAvailableQualityMetadata:true,noWatermarkRequired:true,downloadReady:false,notes:'Preview and metadata only; no watermark-free download has been verified.'});
     if (req.method==='POST' && (path==='/api/resolve' || path==='/api/inspect')) {
       let raw='';
       for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>MAX_BYTES) return json(res,413,{ok:false,error:'REQUEST_TOO_LARGE'})}
