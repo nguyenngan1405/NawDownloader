@@ -84,24 +84,19 @@ const server=http.createServer(async(req,res)=>{
 });
 if(process.env.NODE_ENV!=='test') server.listen(PORT,'0.0.0.0',()=>{
   console.log(`NAW listening on ${PORT}`);
-  if (process.env.RUN_SAMPLE_DIAGNOSTIC==='1') {
-    Promise.allSettled(sampleCases.map(async sample=>{
-      const result=await inspectMedia(sample.url,sample.platform);
-      console.info('[Four-link regression]',sample.id,result.ok?'OK':result.error,
-        result.detectedType||'unknown',result.mediaCount||0);
-    })).catch(()=>console.error('[Four-link regression] UNEXPECTED_ERROR'));
-    inspectMedia('https://vt.tiktok.com/ZSsTpTc3p/','tiktok')
-      .then(result=>console.log('[Shortlink diagnostic result]', result.error || (result.ok?'OK '+result.mediaCount:'UNKNOWN')))
-      .catch(()=>console.error('[Shortlink diagnostic result] UNEXPECTED_ERROR'));
-    inspectMedia('https://www.tiktok.com/@fps_wallpaper/video/7441392623589412139','tiktok')
-      .then(result=>console.log('[Wallpaper diagnostic result]', result.error || (result.ok?'OK '+result.mediaCount:'UNKNOWN')))
-      .catch(()=>console.error('[Wallpaper diagnostic result] UNEXPECTED_ERROR'));
-    inspectMedia('https://www.tiktok.com/@banhanggiatot07/photo/7703363909855546645','tiktok')
-      .then(result=>console.log('[Photo diagnostic result]', result.error || (result.ok?'OK '+result.mediaCount:'UNKNOWN')))
-      .catch(()=>console.error('[Photo diagnostic result] UNEXPECTED_ERROR'));
-    inspectMedia('https://www.tiktok.com/@vdhiep2k1/video/7689794910924410132','tiktok')
-      .then(result=>console.log('[Sample diagnostic result]', result.error || (result.ok?'OK':'UNKNOWN')))
-      .catch(()=>console.error('[Sample diagnostic result] UNEXPECTED_ERROR'));
+  if(process.env.RUN_SAMPLE_DIAGNOSTIC==='1'){
+    // Render free has limited RAM and CPU. Running four yt-dlp subprocesses
+    // concurrently causes false extraction failures; diagnose sequentially.
+    (async()=>{
+      for(const sample of sampleCases){
+        try{
+          const result=await inspectMedia(sample.url,sample.platform);
+          console.info('[Four-link regression]',sample.id,result.ok?'OK':result.error,
+            result.detectedType||'unknown',result.mediaCount||0);
+        }catch{console.error('[Four-link regression]',sample.id,'UNEXPECTED_ERROR')}
+      }
+      console.info('[Four-link regression] COMPLETE');
+    })().catch(()=>console.error('[Four-link regression] ERROR'));
   }
 });
 export {server,classify};
