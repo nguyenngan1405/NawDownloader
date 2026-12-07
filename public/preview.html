@@ -27,7 +27,7 @@ button:disabled{background:#aeb7cb;cursor:not-allowed}
 <header><span class="logo">NAW</span><div><h1>Naw Downloader</h1><small>Xem trước nội dung · phiên bản thử nghiệm</small></div></header>
 <section><strong>Nhập liên kết bài đăng</strong>
 <form id="form"><input id="url" type="text" placeholder="Dán link TikTok, Douyin, Facebook, Threads..." required maxlength="4096" autocomplete="off"><button type="button" id="paste">📋 Dán</button></form>
-<div class="mode" id="modeOptions" role="group" aria-label="Chọn định dạng tải" hidden><label><input type="radio" name="mode" value="video" checked> 🎬 Video chất lượng cao nhất</label><label><input type="radio" name="mode" value="audio"> 🎵 Âm thanh MP3/M4A</label><label><input type="radio" name="mode" value="images"> 🖼️ Chọn ảnh</label></div>
+<div class="mode" id="modeOptions" role="group" aria-label="Chọn định dạng tải" hidden><label><input type="radio" name="mode" value="video" checked> 🎬 Video chất lượng cao nhất</label><label><input type="radio" name="mode" value="audio"> 🎵 Âm thanh M4A</label><label><input type="radio" name="mode" value="images"> 🖼️ Chọn ảnh</label></div>
 <div id="selection" class="muted" style="margin:12px 0">Tự nhận diện ảnh hoặc video sau khi phân tích liên kết.</div>
 <div id="status" class="status" role="status">Nhấn Dán để tự phân tích link đã sao chép, hoặc dán link trực tiếp vào ô.</div></section>
 <section><div class="actions"><strong>Nội dung tìm được</strong><button type="button" id="all" disabled hidden>Chọn tất cả ảnh</button><span id="count" class="muted" hidden>0 ảnh đã chọn</span></div>
@@ -106,6 +106,8 @@ form.addEventListener('submit',async e=>{e.preventDefault();if(isInspecting)retu
 try{const r=await fetch('/api/inspect',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:input.value})});const text=await r.text();let d;try{d=JSON.parse(text)}catch{throw new Error('Máy chủ trả dữ liệu không hợp lệ (HTTP '+r.status+').')}if(!r.ok||!d.ok){if(d.detectedType==='image'){modeOptions.hidden=true;document.querySelector('#download').hidden=true;document.querySelector('#selection').textContent='Đã xác định bài đăng ảnh. Chưa trích xuất được ảnh nên chưa thể tải.'}status.textContent=(d.message||'Không phân tích được nội dung')+' (HTTP '+r.status+'; mã: '+(d.error||'UNKNOWN')+')';if(d.detectedType!=='image')document.querySelector('#selection').textContent='Không lấy được dữ liệu để xác định nội dung. Vui lòng kiểm tra liên kết.';status.className='status error';return}render(d);status.textContent=(d.message||('Đã nhận diện '+d.mediaCount+' nội dung.'))+
  ((d.platform==='tiktok'&&d.items?.some(x=>x.originalSourceKind==='imagePost.imageURL'))?
  ' Có thể thử tải ảnh gốc và chia sẻ sang Ảnh trên iPhone.':
+ (d.platform==='douyin'&&d.items?.some(x=>x.playbackSourceAvailable))?
+ ' Có thể thử tải MP4 hoặc M4A từ nguồn phát Douyin.':
  ' Nội dung chưa có nguồn gốc phù hợp để tải.');status.className='status'}
 catch(err){status.textContent='Lỗi kết nối hoặc phản hồi: '+(err?.message||'Không xác định')+'. Kiểm tra trạng thái Render và thử lại.';status.className='status error'}
 finally{isInspecting=false;paste.disabled=false}});
