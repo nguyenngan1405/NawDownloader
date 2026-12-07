@@ -1,3 +1,4 @@
+import {inspectInstagramPhoto} from './instagram-photos.mjs';
 // Preview-only public social media inspection. No cookies, login, download URLs or watermark claims.
 import {summarizeFormats} from './formats.mjs';
 const socialHosts={
@@ -67,6 +68,9 @@ export async function inspectSocialMedia(url,platform,extractor){
   return result.ok?result:{ok:false,platform,error:'SOCIAL_MEDIA_NOT_FOUND',message:'Không tìm thấy media trong bài đăng công khai.'};
  }catch(e){
   const detail=String(e?.stderr||e?.message||'');
+  if(platform==='instagram' && /^\/p\//.test(u.pathname) && /there is no video|no video in this post|unsupported url/i.test(detail)){
+    return inspectInstagramPhoto(u.href);
+  }
   const restricted=/login|log in|sign in|cookies|private|403|429|checkpoint|authentication|not available/i.test(detail);
   console.info('[social inspection]',platform,restricted?'RESTRICTED':'EXTRACTION_FAILED',detail.replace(/https?:\/\/[^\s]+/g,'[URL]').replace(/(cookie|token|session|authorization)\s*[:=]\s*[^\s]+/gi,'$1=[REDACTED]').slice(0,600));
   return {ok:false,platform,error:restricted?'SOCIAL_ACCESS_RESTRICTED':'SOCIAL_EXTRACTION_FAILED',
