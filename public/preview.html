@@ -48,7 +48,8 @@ paste.addEventListener('click',async()=>{
   if(!navigator.clipboard?.readText)throw new Error('Chưa hỗ trợ');
   const value=await navigator.clipboard.readText();
   if(!setPastedLink(value)){status.className='status error';status.textContent='Clipboard đang trống. Hãy sao chép liên kết rồi thử lại.';return}
-  status.className='status';status.textContent='Đã dán liên kết. Nhấn Phân tích để xem nội dung.';
+  status.className='status';status.textContent='Đã dán liên kết. Đang phân tích...';
+  if(!inspect.disabled)form.requestSubmit();
  }catch{
   input.focus();
   status.className='status';status.textContent='iPhone yêu cầu cho phép dán. Hãy nhấn giữ ô liên kết và chọn Dán nếu Safari không mở bảng cấp quyền.';
