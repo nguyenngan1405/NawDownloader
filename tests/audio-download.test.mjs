@@ -55,3 +55,14 @@ test('Douyin audio uses first-party playback MP4 and ffmpeg converter before yt-
  assert.equal(convertCalled,true);
  assert.equal(ytCalled,false);
 });
+
+test('Douyin audio source retries twice and never runs blocked yt-dlp',async()=>{
+ let attempts=0,ytCalled=false;
+ await assert.rejects(()=>prepareAudioDownload('https://v.douyin.com/88Hp5953bwc/','douyin',{
+  resolve:async()=>({ok:true,url:'https://www.douyin.com/share/video/7715778196449753765/',detectedType:'video'}),
+  douyinFetch:async()=>{attempts++;const e=new Error('expired');e.code='DOUYIN_PLAYBACK_FETCH_FAILED';throw e},
+  executor:async()=>{ytCalled=true}
+ }),e=>e.code==='AUDIO_DOUYIN_SOURCE_UNAVAILABLE');
+ assert.equal(attempts,2);
+ assert.equal(ytCalled,false);
+});
