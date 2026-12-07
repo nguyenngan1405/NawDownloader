@@ -19,3 +19,9 @@ Never send a social-media password or cookie to the backend. Do not publish API 
 ## Limitations
 
 An iPhone shortcut has not yet been created, signed, or tested. Thumbnails, multiple-photo selection, high-quality video extraction, transcoding and watermark-free downloading require additional implementations. Free hosting and upstream platform rules may restrict availability.
+
+## Preview API (0.2.0)
+
+`POST /api/inspect` with `{"url":"https://www.tiktok.com/@example/video/123"}` runs metadata-only inspection using yt-dlp. It returns preview items, tentative media type and maximum reported height when available; it does **not** download media, make download links available, or claim any preview is watermark-free. Other platforms currently return `INSPECTOR_NOT_CONFIGURED`.
+
+Caution: upstream may block Render IPs, return 403 or change APIs. The no-watermark invariant remains enforced by explicitly returning `downloadReady:false`. Real extraction, content authorization, safer network isolation and iOS photo preview still need engineering and actual platform tests.
