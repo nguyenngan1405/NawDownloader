@@ -134,11 +134,16 @@ async function inspectThreadsPublic(u,fetcher=fetch){
   return null;
  };
  const photo=get('og:image'),title=get('og:title')||'Bài đăng Threads';
+ const video=get('og:video:secure_url')||get('og:video:url')||get('og:video');
+ const videoType=get('og:video:type')||'';
+ const hasVideo=validHttps(video)&&(!videoType||/^video\//i.test(videoType));
  if(!validHttps(photo))return {ok:false,platform:'threads',error:'THREADS_METADATA_NOT_FOUND',
    message:'Trang công khai không trả ảnh xem trước. Chưa xác định được loại media.'};
  return {ok:true,platform:'threads',detectedType:'unknown',items:[{
   id:'preview',index:1,kind:'preview',title,thumbnail:photo,
+  candidateMediaType:hasVideo?'video':'unknown',
   watermarkVerified:false,downloadable:false}],mediaCount:1,
   downloadReady:false,watermarkVerified:false,
-  message:'Chỉ tìm thấy ảnh đại diện bài đăng; chưa trích xuất ảnh/video gốc.'};
+  message:hasVideo?'Phát hiện tín hiệu video trong metadata Threads; chưa xác minh tệp gốc hay watermark.':
+    'Chỉ tìm thấy ảnh đại diện bài đăng; chưa trích xuất ảnh/video gốc.'};
 }
