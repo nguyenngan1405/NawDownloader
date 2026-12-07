@@ -46,12 +46,22 @@ export async function prepareAudioDownload(url,platform,{executor,resolve=resolv
  try{
   directory=await mkdtemp(join(tmpdir(),'naw-audio-'));
   if(platform==='douyin'){
-   let direct=null;
-   try{direct=await douyinFetch(url)}catch{}
+   let direct=null,lastCode='DOUYIN_PLAYBACK_UNAVAILABLE';
+   // Share-page CDN links can be signed and temporarily unavailable.
+   // Retry the first-party playback once; never fall back to 40-second
+   // yt-dlp metadata retries that are known to fail on anonymous Render.
+   for(let attempt=0;attempt<2&&!direct?.data;attempt++){
+    try{direct=await douyinFetch(url)}
+    catch(error){lastCode=error?.code||'DOUYIN_PLAYBACK_UNAVAILABLE'}
+   }
    if(direct?.data){
     const audio=await convert(direct.data,directory);
     return {data:audio,filename:'NawDownloader-audio.m4a',mime:'audio/mp4'};
    }
+   if(process.env.RUN_DOUYIN_AUDIO_DIAGNOSTIC==='1')
+    console.info('[Douyin audio source]',JSON.stringify({ok:false,error:lastCode}));
+   throw new AudioDownloadError('AUDIO_DOUYIN_SOURCE_UNAVAILABLE',
+      'Máy chủ chưa lấy được video phát gốc Douyin để tách M4A ('+lastCode+').');
   }
   let execute=executor;
   if(!execute){try{({default:execute}=await import('youtube-dl-exec'))}
