@@ -184,6 +184,35 @@ const server=http.createServer(async(req,res)=>{
 });
 if(process.env.NODE_ENV!=='test') server.listen(PORT,'0.0.0.0',()=>{
   console.log(`NAW listening on ${PORT}`);
+  if(process.env.RUN_TIKTOK_PHOTO_DIAGNOSTIC==='1'){
+    (async()=>{
+      const url='https://vt.tiktok.com/ZSswFwruY/';
+      try{
+        const info=await inspectMedia(url,'tiktok');
+        console.info('[TikTok album diagnostic]',JSON.stringify({
+          ok:info.ok,error:info.error,mediaCount:info.mediaCount,
+          sources:(info.items||[]).map(x=>({
+            index:x.index,hasOriginal:!!x.originalUrl,
+            kind:x.originalSourceKind||'none',
+            sourceHost:(()=>{try{return new URL(x.originalUrl||'').hostname}catch{return null}})(),
+            width:x.width,height:x.height
+          })).slice(0,25)
+        }));
+        if(info.ok&&info.items?.[0]?.originalUrl){
+          try{
+            const file=await prepareSinglePhotoDownload(url,'tiktok',1);
+            console.info('[TikTok album download]',JSON.stringify({
+              ok:true,bytes:file.data.length,mime:file.mime
+            }));
+          }catch(error){
+            console.info('[TikTok album download]',JSON.stringify({ok:false,error:error.code||'UNKNOWN'}));
+          }
+        }
+      }catch(error){
+        console.info('[TikTok album diagnostic]',JSON.stringify({ok:false,error:error.code||'UNKNOWN'}));
+      }
+    })().catch(()=>{});
+  }
   if(process.env.RUN_TIKTOK_DOWNLOAD_DIAGNOSTIC==='1'){
     (async()=>{
       try{
