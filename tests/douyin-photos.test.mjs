@@ -51,3 +51,15 @@ test('same Douyin CDN media path with different hosts, transforms and tokens app
  const payload={aweme_detail:{image_post_info:{images:variants.map(url=>({url_list:[url]}))}}};
  assert.equal(parseDouyinPhotos(html(payload)).length,1);
 });
+
+test('Douyin post source is downloadable while display-only image is not',()=>{
+ const payload={aweme_detail:{image_post_info:{images:[
+  {origin_image:{url_list:['https://p1.douyinpic.com/original.jpg']},display_image:{url_list:['https://p1.douyinpic.com/thumbnail.jpg']}},
+  {display_image:{url_list:['https://p1.douyinpic.com/preview-only.jpg']}}
+ ]}}};
+ const photos=parseDouyinPhotos(html(payload));
+ assert.equal(photos.length,2);
+ assert.equal(photos[0].originalUrl,'https://p1.douyinpic.com/original.jpg');
+ assert.equal(photos[0].originalSourceKind,'douyin-post-image');
+ assert.equal(photos[1].originalUrl,undefined);
+});
