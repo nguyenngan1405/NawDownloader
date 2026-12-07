@@ -38,7 +38,7 @@ const form=document.querySelector('#form'),input=document.querySelector('#url'),
 const paste=document.querySelector('#paste');
 function setPastedLink(text){
  if(!text||!text.trim())return false;
- const match=text.match(/https:\/\/[^\\s<>\u3000]+/i);
+ const match=text.match(/https:\/\/[^\s<>\u3000]+/i);
  input.value=match?match[0].replace(/[，。；、]+$/,''):text.trim();
  input.dispatchEvent(new Event('input',{bubbles:true}));
  return true;
