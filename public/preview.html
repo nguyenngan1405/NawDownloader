@@ -22,7 +22,7 @@ button:disabled{background:#aeb7cb;cursor:not-allowed}
 <body><main>
 <header><span class="logo">NAW</span><div><h1>Naw Downloader</h1><small>Xem trước nội dung · phiên bản thử nghiệm</small></div></header>
 <section><strong>Nhập liên kết bài đăng</strong>
-<form id="form"><input id="url" type="text" placeholder="Dán link TikTok, Douyin, Facebook, Instagram, Threads..." required maxlength="4096" autocomplete="off"><button type="submit" id="inspect">Phân tích</button></form>
+<form id="form"><input id="url" type="text" placeholder="Dán link TikTok, Douyin, Facebook, Threads..." required maxlength="4096" autocomplete="off"><button type="button" id="paste">📋 Dán</button><button type="submit" id="inspect">Phân tích</button></form>
 <div class="mode" id="modeOptions" role="group" aria-label="Chọn định dạng tải" hidden><label><input type="radio" name="mode" value="video" checked> 🎬 Video chất lượng cao nhất</label><label><input type="radio" name="mode" value="audio"> 🎵 Âm thanh MP3/M4A</label><label><input type="radio" name="mode" value="images"> 🖼️ Chọn ảnh</label></div>
 <div id="selection" class="muted" style="margin:12px 0">Tự nhận diện ảnh hoặc video sau khi phân tích liên kết.</div>
 <div id="status" class="status" role="status">Hỗ trợ xem trước nội dung công khai từ TikTok, Douyin, Facebook, Instagram và Threads ở mức thử nghiệm. Có thể dán đoạn chia sẻ chứa đường dẫn; tải media chưa được kích hoạt.</div></section>
@@ -35,10 +35,33 @@ button:disabled{background:#aeb7cb;cursor:not-allowed}
 </main>
 <script>
 const form=document.querySelector('#form'),input=document.querySelector('#url'),status=document.querySelector('#status'),items=document.querySelector('#items'),all=document.querySelector('#all'),count=document.querySelector('#count'),inspect=document.querySelector('#inspect');
+const paste=document.querySelector('#paste');
+function setPastedLink(text){
+ if(!text||!text.trim())return false;
+ const match=text.match(/https:\/\/[^\\s<>\u3000]+/i);
+ input.value=match?match[0].replace(/[，。；、]+$/,''):text.trim();
+ input.dispatchEvent(new Event('input',{bubbles:true}));
+ return true;
+}
+paste.addEventListener('click',async()=>{
+ try{
+  if(!navigator.clipboard?.readText)throw new Error('Chưa hỗ trợ');
+  const value=await navigator.clipboard.readText();
+  if(!setPastedLink(value)){status.className='status error';status.textContent='Clipboard đang trống. Hãy sao chép liên kết rồi thử lại.';return}
+  status.className='status';status.textContent='Đã dán liên kết. Nhấn Phân tích để xem nội dung.';
+ }catch{
+  input.focus();
+  status.className='status';status.textContent='iPhone yêu cầu cho phép dán. Hãy nhấn giữ ô liên kết và chọn Dán nếu Safari không mở bảng cấp quyền.';
+ }
+});
+input.addEventListener('paste',e=>{
+ const pasted=e.clipboardData?.getData('text');
+ if(pasted&&/https:\/\//i.test(pasted)){e.preventDefault();setPastedLink(pasted)}
+});
 let photos=[];let lastData=null;let pendingShare=null;let selectedImageIndices=[];const sharePhotos=document.querySelector('#sharePhotos'),photoHelp=document.querySelector('#photoHelp');const modeOptions=document.querySelector('#modeOptions');const radios=Object.fromEntries([...document.querySelectorAll('input[name="mode"]')].map(r=>[r.value,r]));
 function chooseKind(kind){const photo=kind==='image';photoHelp.hidden=!photo;sharePhotos.hidden=true;pendingShare=null;document.querySelector('#download').hidden=false;modeOptions.hidden=false;radios.images.closest('label').hidden=!photo;radios.video.closest('label').hidden=photo;radios.audio.closest('label').hidden=photo;radios[photo?'images':'video'].checked=true;setMode()}
 
-function setMode(){const mode=document.querySelector('input[name="mode"]:checked').value;const d=lastData;const names={video:'Video chất lượng cao nhất',audio:'Âm thanh M4A',images:'Album ảnh'};const supported=d&&['tiktok','douyin','facebook'].includes(d.platform)&&d.items?.some(x=>x.kind==='video');const audioReady=mode==='audio'&&supported;const videoReady=mode==='video'&&supported;const photoReady=mode==='images'&&photos.some(p=>p.checked);const download=document.querySelector('#download');download.disabled=!(audioReady||videoReady||photoReady);download.textContent=audioReady?'Tải âm thanh M4A':videoReady?'Kiểm tra nguồn sạch và tải video':photoReady?'Chuẩn bị ảnh để lưu vào Ảnh':'Chọn ảnh để kiểm tra tải';document.querySelector('#selection').textContent='Đã chọn: '+names[mode]+'. '+(audioReady?'Có thể thử tách âm thanh từ video công khai; tùy khả năng truy cập của máy chủ.':videoReady?'Chỉ tải khi nguồn video được đánh dấu không watermark; nếu không, máy chủ sẽ từ chối.':'Tệp tải chưa khả dụng vì chưa xác minh được nguồn không watermark.');}
+function setMode(){const mode=document.querySelector('input[name="mode"]:checked').value;const d=lastData;const names={video:'Video chất lượng cao nhất',audio:'Âm thanh M4A',images:'Album ảnh'};const supported=d&&['tiktok','douyin','facebook'].includes(d.platform)&&d.items?.some(x=>x.kind==='video');const audioReady=mode==='audio'&&supported;const videoReady=mode==='video'&&supported;const photoReady=mode==='images'&&photos.some(p=>p.checked);const download=document.querySelector('#download');download.disabled=!(audioReady||videoReady||photoReady);download.textContent=audioReady?'Tải âm thanh M4A':videoReady?'Tải video không logo':photoReady?'Chuẩn bị ảnh để lưu vào Ảnh':'Chọn ảnh để kiểm tra tải';document.querySelector('#selection').textContent='Đã chọn: '+names[mode]+'. '+(audioReady?'Có thể thử tách âm thanh từ video công khai; tùy khả năng truy cập của máy chủ.':videoReady?'Ưu tiên nguồn phát TikTok không logo ở chất lượng cao nhất khả dụng. Không dùng bản gắn watermark.':'Tệp tải chưa khả dụng vì chưa xác minh được nguồn không watermark.');}
 document.querySelectorAll('input[name="mode"]').forEach(r=>r.addEventListener('change',setMode));setMode();
 function update(){pendingShare=null;sharePhotos.hidden=true;sharePhotos.disabled=true;const n=photos.filter(p=>p.checked).length;count.textContent=n+' / '+photos.length+' ảnh đã chọn';count.hidden=!photos.length;all.hidden=!photos.length;all.disabled=!photos.length;all.textContent=n===photos.length?'Bỏ chọn tất cả':'Chọn tất cả ảnh';if(lastData&&radios.images.checked)setMode()}
 function render(data){
@@ -107,7 +130,7 @@ document.querySelector('#download').addEventListener('click',async()=>{
    finally{setMode()}
    return;
  }
- status.textContent=images?'Đang kiểm tra nguồn ảnh và tạo tệp ZIP...':video?'Đang kiểm tra nguồn không watermark và tải video...':'Đang tạo tệp âm thanh M4A...';
+ status.textContent=images?'Đang kiểm tra nguồn ảnh và tạo tệp ZIP...':video?'Đang tìm nguồn phát TikTok không logo và tải video...':'Đang tạo tệp âm thanh M4A...';
  try{
   const response=await fetch(images?'/api/download/images':video?'/api/download/video':'/api/download/audio',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:input.value,...(images?{indices:photos.map((x,i)=>x.checked?i+1:null).filter(Boolean)}:{})})});
   if(!response.ok){let error;try{error=await response.json()}catch{}
