@@ -61,3 +61,13 @@ test('read Instagram carousel_media with image_versions2 candidates and select l
  assert.deepEqual(parseInstagramPhotoHtml(script(fixture)),
   ['https://cdn.example/full.jpg','https://cdn.example/second.jpg']);
 });
+
+test('decode media stored as JSON string inside Instagram hydration',()=>{
+ const nested={xdt_shortcode_media:{edge_sidecar_to_children:{edges:[
+  {node:{display_url:'https://cdn.example/nested-one.jpg'}},
+  {node:{display_url:'https://cdn.example/nested-two.jpg'}}
+ ]}}};
+ const outer={require:[{__bbox:{result:{data:{payload:JSON.stringify(nested)}}}}]};
+ assert.deepEqual(parseInstagramPhotoHtml(script(outer)),[
+  'https://cdn.example/nested-one.jpg','https://cdn.example/nested-two.jpg']);
+});
