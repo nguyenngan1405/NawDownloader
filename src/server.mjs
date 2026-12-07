@@ -38,6 +38,10 @@ const server=http.createServer(async(req,res)=>{
       return res.end(html);
     }
     if (req.method==='GET' && (path==='/' || path==='/health')) return json(res,200,{ok:true,name:'Naw Downloader',version:'0.4.0',status:'online',downloadReady:false});
+    if (req.method==='GET' && path==='/api/diagnostic/shortlink-sample') {
+      const result=await inspectMedia('https://vt.tiktok.com/ZSsTpTc3p/','tiktok');
+      return json(res,result.ok?200:422,result);
+    }
     if (req.method==='GET' && path==='/api/diagnostic/wallpaper-sample') {
       const result=await inspectMedia('https://www.tiktok.com/@fps_wallpaper/video/7441392623589412139','tiktok');
       return json(res,result.ok?200:422,result);
@@ -69,6 +73,9 @@ const server=http.createServer(async(req,res)=>{
 if(process.env.NODE_ENV!=='test') server.listen(PORT,'0.0.0.0',()=>{
   console.log(`NAW listening on ${PORT}`);
   if (process.env.RUN_SAMPLE_DIAGNOSTIC==='1') {
+    inspectMedia('https://vt.tiktok.com/ZSsTpTc3p/','tiktok')
+      .then(result=>console.log('[Shortlink diagnostic result]', result.error || (result.ok?'OK '+result.mediaCount:'UNKNOWN')))
+      .catch(()=>console.error('[Shortlink diagnostic result] UNEXPECTED_ERROR'));
     inspectMedia('https://www.tiktok.com/@fps_wallpaper/video/7441392623589412139','tiktok')
       .then(result=>console.log('[Wallpaper diagnostic result]', result.error || (result.ok?'OK '+result.mediaCount:'UNKNOWN')))
       .catch(()=>console.error('[Wallpaper diagnostic result] UNEXPECTED_ERROR'));
