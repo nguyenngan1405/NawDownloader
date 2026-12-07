@@ -36,9 +36,9 @@ const form=document.querySelector('#form'),input=document.querySelector('#url'),
 let photos=[];let lastData=null;const modeOptions=document.querySelector('#modeOptions');const radios=Object.fromEntries([...document.querySelectorAll('input[name="mode"]')].map(r=>[r.value,r]));
 function chooseKind(kind){const photo=kind==='image';document.querySelector('#download').hidden=false;modeOptions.hidden=false;radios.images.closest('label').hidden=!photo;radios.video.closest('label').hidden=photo;radios.audio.closest('label').hidden=photo;radios[photo?'images':'video'].checked=true;setMode()}
 
-function setMode(){const mode=document.querySelector('input[name="mode"]:checked').value;const d=lastData;const names={video:'Video chất lượng cao nhất',audio:'Âm thanh M4A',images:'Album ảnh'};const supported=d&&['tiktok','douyin','facebook'].includes(d.platform)&&d.items?.some(x=>x.kind==='video');const audioReady=mode==='audio'&&supported;const videoReady=mode==='video'&&supported;const download=document.querySelector('#download');download.disabled=!(audioReady||videoReady);download.textContent=audioReady?'Tải âm thanh M4A':videoReady?'Kiểm tra nguồn sạch và tải video':'Tải ảnh đã chọn (chưa khả dụng)';document.querySelector('#selection').textContent='Đã chọn: '+names[mode]+'. '+(audioReady?'Có thể thử tách âm thanh từ video công khai; tùy khả năng truy cập của máy chủ.':videoReady?'Chỉ tải khi nguồn video được đánh dấu không watermark; nếu không, máy chủ sẽ từ chối.':'Tệp tải chưa khả dụng vì chưa xác minh được nguồn không watermark.');}
+function setMode(){const mode=document.querySelector('input[name="mode"]:checked').value;const d=lastData;const names={video:'Video chất lượng cao nhất',audio:'Âm thanh M4A',images:'Album ảnh'};const supported=d&&['tiktok','douyin','facebook'].includes(d.platform)&&d.items?.some(x=>x.kind==='video');const audioReady=mode==='audio'&&supported;const videoReady=mode==='video'&&supported;const photoReady=mode==='images'&&photos.some(p=>p.checked);const download=document.querySelector('#download');download.disabled=!(audioReady||videoReady||photoReady);download.textContent=audioReady?'Tải âm thanh M4A':videoReady?'Kiểm tra nguồn sạch và tải video':photoReady?'Kiểm tra nguồn sạch và tải ảnh đã chọn':'Chọn ảnh để kiểm tra tải';document.querySelector('#selection').textContent='Đã chọn: '+names[mode]+'. '+(audioReady?'Có thể thử tách âm thanh từ video công khai; tùy khả năng truy cập của máy chủ.':videoReady?'Chỉ tải khi nguồn video được đánh dấu không watermark; nếu không, máy chủ sẽ từ chối.':'Tệp tải chưa khả dụng vì chưa xác minh được nguồn không watermark.');}
 document.querySelectorAll('input[name="mode"]').forEach(r=>r.addEventListener('change',setMode));setMode();
-function update(){const n=photos.filter(p=>p.checked).length;count.textContent=n+' / '+photos.length+' ảnh đã chọn';count.hidden=!photos.length;all.hidden=!photos.length;all.disabled=!photos.length;all.textContent=n===photos.length?'Bỏ chọn tất cả':'Chọn tất cả ảnh'}
+function update(){const n=photos.filter(p=>p.checked).length;count.textContent=n+' / '+photos.length+' ảnh đã chọn';count.hidden=!photos.length;all.hidden=!photos.length;all.disabled=!photos.length;all.textContent=n===photos.length?'Bỏ chọn tất cả':'Chọn tất cả ảnh';if(lastData&&radios.images.checked)setMode()}
 function render(data){
 lastData=data;items.replaceChildren();photos=[];const kinds=(data.items||[]).map(x=>x.kind);
 if(kinds.includes('preview')||!kinds.length||kinds.includes('image')&&kinds.includes('video')){document.querySelector('#download').hidden=true;modeOptions.hidden=true;document.querySelector('#selection').textContent=kinds.includes('preview')?'Đây mới là ảnh xem trước bài đăng; chưa có media gốc để tải.':'Bài đăng chứa nhiều loại nội dung hoặc chưa xác định được media gốc.'}
@@ -60,19 +60,19 @@ finally{inspect.disabled=false}});
 all.addEventListener('click',()=>{const mark=!photos.every(p=>p.checked);photos.forEach(p=>p.checked=mark);update()});
 document.querySelector('#download').addEventListener('click',async()=>{
  const btn=document.querySelector('#download');
- if(btn.disabled||(!radios.audio.checked&&!radios.video.checked))return;
- const video=radios.video.checked;
- btn.disabled=true;status.className='status';status.textContent=video?'Đang kiểm tra nguồn không watermark và tải video...':'Đang tạo tệp âm thanh M4A...';
+ if(btn.disabled)return;
+ const video=radios.video.checked,images=radios.images.checked;
+ btn.disabled=true;status.className='status';status.textContent=images?'Đang kiểm tra nguồn ảnh và tạo tệp ZIP...':video?'Đang kiểm tra nguồn không watermark và tải video...':'Đang tạo tệp âm thanh M4A...';
  try{
-  const response=await fetch(video?'/api/download/video':'/api/download/audio',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:input.value})});
+  const response=await fetch(images?'/api/download/images':video?'/api/download/video':'/api/download/audio',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:input.value,...(images?{indices:photos.map((x,i)=>x.checked?i+1:null).filter(Boolean)}:{})})});
   if(!response.ok){let error;try{error=await response.json()}catch{}
    throw new Error(error?.message||('Máy chủ không tạo được âm thanh (HTTP '+response.status+').'))}
   const blob=await response.blob();
-  if((video?!blob.type.startsWith('video/'):!blob.type.startsWith('audio/'))||blob.size<100)throw new Error('Phản hồi media không hợp lệ.');
+  if((images?!['application/zip','image/jpeg','image/png','image/webp'].includes(blob.type):video?!blob.type.startsWith('video/'):!blob.type.startsWith('audio/'))||blob.size<100)throw new Error('Phản hồi media không hợp lệ.');
   const objectUrl=URL.createObjectURL(blob);
-  const anchor=document.createElement('a');anchor.href=objectUrl;anchor.download=video?'NawDownloader-video.mp4':'NawDownloader-audio.m4a';anchor.style.display='none';
+  const anchor=document.createElement('a');anchor.href=objectUrl;anchor.download=images?(photos.filter(x=>x.checked).length===1? 'NawDownloader-image.jpg':'NawDownloader-album.zip'):video?'NawDownloader-video.mp4':'NawDownloader-audio.m4a';anchor.style.display='none';
   document.body.append(anchor);anchor.click();anchor.remove();
-  status.textContent=video?'Đã nhận tệp MP4. Trên iPhone hãy mở Chia sẻ → Lưu video hoặc Lưu vào Tệp.':'Đã tạo tệp M4A. Nếu iPhone mở trình phát, hãy dùng nút Chia sẻ → Lưu vào Tệp.';
+  status.textContent=images?'Đã chuẩn bị ảnh. Trên iPhone mở Chia sẻ → Lưu vào Tệp hoặc Ảnh.':video?'Đã nhận tệp MP4. Trên iPhone mở Chia sẻ → Lưu video hoặc Lưu vào Tệp.':'Đã tạo tệp M4A. Nếu iPhone mở trình phát, hãy dùng nút Chia sẻ → Lưu vào Tệp.';
   setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);
  }catch(error){status.className='status error';status.textContent=error?.message||'Không tải được âm thanh.'}
  finally{setMode()}
