@@ -184,6 +184,30 @@ const server=http.createServer(async(req,res)=>{
 });
 if(process.env.NODE_ENV!=='test') server.listen(PORT,'0.0.0.0',()=>{
   console.log(`NAW listening on ${PORT}`);
+  if(process.env.RUN_DOUYIN_DIAGNOSTIC==='1'){
+    (async()=>{
+      const {resolveShareLink}=await import('./share-links.mjs');
+      const {spawnSync}=await import('node:child_process');
+      const check=spawnSync('ffmpeg',['-version'],{timeout:3000,encoding:'utf8'});
+      console.info('[Douyin environment]',JSON.stringify({ffmpegAvailable:!check.error&&check.status===0,ffmpegError:check.error?.code||null}));
+      const yt=(await import('youtube-dl-exec')).default;
+      for(const [label,url] of [['sample1','https://v.douyin.com/88Hp5953bwc/'],['sample2','https://v.douyin.com/DBjNZbXLVbc/']]){
+        try{
+          const resolved=await resolveShareLink(url,'douyin');
+          console.info('[Douyin resolve diagnostic]',JSON.stringify({label,ok:resolved.ok,error:resolved.error,type:resolved.detectedType,pathname:(()=>{try{return new URL(resolved.url).pathname}catch{return null}})()}));
+          if(!resolved.ok)continue;
+          const page=await inspectMedia(url,'douyin');
+          console.info('[Douyin preview diagnostic]',JSON.stringify({label,ok:page.ok,error:page.error,source:page.metadataSource,height:page.items?.[0]?.highestAvailableHeight,formats:page.items?.[0]?.formats?.length||0}));
+          try{
+            const data=await yt(resolved.url,{dumpSingleJson:true,skipDownload:true,noWarnings:true,noPlaylist:true,noCacheDir:true},{timeout:27000,maxBuffer:5*1024*1024});
+            console.info('[Douyin yt metadata]',JSON.stringify({label,ok:true,formatCount:data.formats?.length||0,
+              variants:(data.formats||[]).slice(0,22).map(x=>({id:x.format_id,note:x.format_note,height:x.height,ext:x.ext,vcodec:x.vcodec,acodec:x.acodec})),
+              topKeys:Object.keys(data).filter(x=>/url|format|height|video|play|ext/i.test(x)).slice(0,15)}));
+          }catch(e){console.info('[Douyin yt metadata]',JSON.stringify({label,ok:false,reason:/403|429|cookie|login|captcha/i.test(String(e?.stderr||e?.message))?'UPSTREAM_RESTRICTED':'EXTRACTION_FAILED'}))}
+        }catch{console.info('[Douyin diagnostic]',JSON.stringify({label,error:'UNEXPECTED_ERROR'}))}
+      }
+    })().catch(()=>{});
+  }
   if(process.env.RUN_TIKTOK_PHOTO_DIAGNOSTIC==='1'){
     (async()=>{
       const url='https://vt.tiktok.com/ZSswFwruY/';
