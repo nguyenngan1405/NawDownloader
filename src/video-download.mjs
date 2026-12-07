@@ -25,7 +25,11 @@ export function chooseNoWatermarkFormat(formats,platform='tiktok'){
   // Prefer known TikTok playback assets, never marked download_addr URLs.
   const tikTokPlay=platform==='tiktok'&&
     (/^(?:play_addr|playaddr)(?:-|$)/i.test(id)||
-     (/^(?:h264|h265|bytevc1|hevc|avc1)[_-]/i.test(id)&&/direct video|playback|api/i.test(info)));
+     // Actual TikTok yt-dlp bitrateInfo formats have IDs such as
+     // bytevc1_720p_382963-0 or h264_540p_899964-1, with an EMPTY note.
+     // These are playback variants, unlike download_addr (often watermarked).
+     /^(?:h264|h265|bytevc1|bytevc2|hevc|avc1)[_-]\\d+p[_-]\\d+(?:-\\d+)?$/i.test(id)||
+     (/^(?:h264|h265|bytevc1|bytevc2|hevc|avc1)[_-]/i.test(id)&&/direct video|playback|api/i.test(info)));
   if(platform==='tiktok'&&/^download(?:_addr)?(?:-|$)/i.test(id))return false;
   return positivelyClean||tikTokPlay;
  });
