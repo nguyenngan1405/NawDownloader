@@ -36,7 +36,7 @@ button:disabled{background:#aeb7cb;cursor:not-allowed}
 <button type="button" id="sharePhotos" hidden disabled>📲 Lưu vào Ảnh</button>
 </div>
 <div id="items" class="items" style="margin-top:14px"></div>
-<p id="photoHelp" class="muted" hidden>Mặc định chuẩn bị ảnh để lưu vào ứng dụng Ảnh, không tạo ZIP. Trên iPhone, iOS yêu cầu xác nhận thao tác Lưu hình ảnh trong bảng chia sẻ. Nếu chọn nhiều ảnh, xử lý lần lượt theo nhóm để tiết kiệm bộ nhớ.</p>
+<p id="photoHelp" class="muted" hidden>Mặc định chuẩn bị ảnh để lưu vào ứng dụng Ảnh, không tạo ZIP. Trên iPhone, iOS yêu cầu xác nhận thao tác Lưu hình ảnh trong bảng chia sẻ. Toàn bộ ảnh đã chọn sẽ được chuẩn bị cùng lúc trong một lần chia sẻ; nếu thiết bị không đủ bộ nhớ, hệ thống sẽ báo lỗi rõ ràng.</p>
 <p class="muted">Naw Downloader không tải khi chưa xác minh được nguồn không watermark. Ảnh đại diện bài đăng không thay thế ảnh/video gốc.</p></section>
 </main>
 <script>
@@ -112,11 +112,12 @@ try{const r=await fetch('/api/inspect',{method:'POST',headers:{'content-type':'a
 catch(err){status.textContent='Lỗi kết nối hoặc phản hồi: '+(err?.message||'Không xác định')+'. Kiểm tra trạng thái Render và thử lại.';status.className='status error'}
 finally{isInspecting=false;paste.disabled=false}});
 all.addEventListener('click',()=>{const mark=!photos.every(p=>p.checked);photos.forEach(p=>p.checked=mark);update()});
-async function prepareNextPhotoBatch(){
- const batch=selectedImageIndices.slice(0,6);
- if(!batch.length){pendingShare=null;sharePhotos.hidden=true;status.textContent='Đã hoàn tất các nhóm ảnh đã chọn.';return;}
+async function prepareSelectedPhotos(){
+ const batch=[...selectedImageIndices];
+ if(!batch.length){pendingShare=null;sharePhotos.hidden=true;status.textContent='Chưa chọn ảnh nào.';return;}
  const files=[];
- for(const index of batch){
+ for(const [position,index] of batch.entries()){
+  status.className='status';status.textContent='Đang chuẩn bị '+(position+1)+'/'+batch.length+' ảnh đã chọn...';
   const response=await fetch('/api/download/image',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:input.value,index})});
   if(!response.ok){let error;try{error=await response.json()}catch{};throw new Error(error?.message||'Không lấy được ảnh #'+index);}
   const blob=await response.blob();
@@ -125,13 +126,12 @@ async function prepareNextPhotoBatch(){
   files.push(new File([blob],'NawDownloader-'+String(index).padStart(2,'0')+'.'+ext,{type:blob.type}));
  }
  if(!navigator.share||!navigator.canShare||!navigator.canShare({files})){
-  throw new Error('Trình duyệt chưa hỗ trợ chia sẻ nhiều ảnh. Hãy mở bằng Safari trên iPhone.');
+  throw new Error('iOS/trình duyệt không hỗ trợ chia sẻ toàn bộ '+files.length+' ảnh cùng lúc. Hãy dùng Safari hoặc Phím tắt iPhone; Naw Downloader không tự giới hạn số ảnh.');
  }
- selectedImageIndices.splice(0,batch.length);
+ selectedImageIndices=[];
  pendingShare=files;sharePhotos.hidden=false;sharePhotos.disabled=false;
  status.className='status';
- status.textContent='Đã chuẩn bị '+files.length+' ảnh. Nhấn “Lưu vào Ảnh” ở phía trên rồi xác nhận Lưu hình ảnh trong iOS.'+
-  (selectedImageIndices.length?' Còn '+selectedImageIndices.length+' ảnh cho các nhóm tiếp theo.':'');
+ status.textContent='Đã chuẩn bị đủ '+files.length+'/'+batch.length+' ảnh. Nhấn “Lưu vào Ảnh” rồi chọn Lưu '+files.length+' hình ảnh trong bảng chia sẻ iOS.';
 }
 sharePhotos.addEventListener('click',async()=>{
  if(!pendingShare)return;
@@ -140,8 +140,7 @@ sharePhotos.addEventListener('click',async()=>{
   await navigator.share({files:pendingShare});
   pendingShare=null;sharePhotos.disabled=true;sharePhotos.hidden=true;
   // Do not pretend the Share Sheet proves the user saved into Photos.
-  status.textContent='Đã chuyển ảnh sang bảng chia sẻ iOS. Hãy chọn Lưu hình ảnh. '+
-   (selectedImageIndices.length?'Nhấn Chuẩn bị ảnh để xử lý nhóm tiếp theo.':'Đã xử lý hết các ảnh được chọn.');
+  status.textContent='Đã mở bảng chia sẻ cho toàn bộ ảnh được chọn. Hãy xác nhận Lưu hình ảnh trong iOS.';
  }catch(e){
   if(e?.name==='AbortError')status.textContent='Bạn đã đóng bảng chia sẻ. Có thể thử lại.';
   else{status.className='status error';status.textContent='Không mở được bảng chia sẻ: '+(e?.message||'Lỗi iOS');}
@@ -155,8 +154,8 @@ document.querySelector('#download').addEventListener('click',async()=>{
  if(images){
    try{
     if(!selectedImageIndices.length&&!pendingShare)selectedImageIndices=photos.filter(x=>x.checked).map(x=>Number(x.dataset.index));
-    await prepareNextPhotoBatch();
-   }catch(e){status.className='status error';status.textContent=e?.message||'Không chuẩn bị được ảnh.'}
+    await prepareSelectedPhotos();
+   }catch(e){pendingShare=null;sharePhotos.hidden=true;sharePhotos.disabled=true;selectedImageIndices=[];status.className='status error';status.textContent=e?.message||'Không chuẩn bị được toàn bộ ảnh.'}
    finally{setMode()}
    return;
  }
