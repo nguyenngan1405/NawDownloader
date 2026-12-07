@@ -1,0 +1,80 @@
+// Read Douyin's public mobile share-page embedded metadata. No login or cookies.
+// Results remain preview-only until an original watermark-free file is verified.
+import {parseDouyinPhotos} from './douyin-photos.mjs';
+const hosts=new Set(['www.iesdouyin.com','iesdouyin.com']);
+export function extractBalancedJson(source,marker){
+ const start=source.indexOf(marker);if(start<0)return null;
+ const offset=source.indexOf('{',start+marker.length);if(offset<0)return null;
+ let depth=0,inString=false,escaped=false;
+ for(let i=offset;i<Math.min(source.length,offset+3_000_000);i++){
+   const ch=source[i];
+   if(inString){if(escaped)escaped=false;else if(ch==='\\')escaped=true;else if(ch==='"')inString=false;continue}
+   if(ch==='"'){inString=true;continue}
+   if(ch==='{')depth++;
+   if(ch==='}'&&--depth===0){try{return JSON.parse(source.slice(offset,i+1))}catch{return null}}
+ }
+ return null;
+}
+function imageUrl(value){
+ const choices=[value?.url_list,value?.urlList,value?.uri,value?.url,value?.cover?.url_list];
+ for(const candidate of choices){
+   const list=Array.isArray(candidate)?candidate:[candidate];
+   for(const s of list)if(typeof s==='string'&&s.startsWith('https://'))return s;
+ }
+ return null;
+}
+function findAweme(root,depth=0,seen=new Set()){
+ if(!root||typeof root!=='object'||depth>22||seen.has(root))return null;
+ seen.add(root);
+ if(root.video && (root.aweme_id || root.awemeId || root.desc))return root;
+ if(Array.isArray(root)){for(const child of root.slice(0,100)){const found=findAweme(child,depth+1,seen);if(found)return found}}
+ else{for(const [k,child] of Object.entries(root).slice(0,180)){
+   if(k==='comments'||k==='statistics')continue;
+   const found=findAweme(child,depth+1,seen);if(found)return found;
+ }}
+ return null;
+}
+export function parseDouyinShareMetadata(html,postType='video'){
+ const candidates=[
+   extractBalancedJson(html,'window._ROUTER_DATA'),
+   extractBalancedJson(html,'_ROUTER_DATA'),
+ ];
+ const renderMatch=html.match(/<script[^>]*id=["']RENDER_DATA["'][^>]*>([\s\S]*?)<\/script>/i);
+ if(renderMatch){
+   for(const x of [renderMatch[1],(()=>{try{return decodeURIComponent(renderMatch[1])}catch{return ''}})()]){try{candidates.push(JSON.parse(x));break}catch{}}
+ }
+ const images=parseDouyinPhotos(html);
+ if(images.length)return {ok:true,platform:'douyin',detectedType:'image',mediaCount:images.length,downloadReady:false,watermarkVerified:false,
+   items:images.map((x,i)=>({id:String(i+1),index:i+1,kind:'image',title:'Ảnh '+(i+1),thumbnail:x.url,watermarkVerified:false,downloadable:false}))};
+ for(const root of candidates){
+   const aweme=findAweme(root);
+   if(!aweme)continue;
+   const cover=imageUrl(aweme.video?.cover)||imageUrl(aweme.video?.origin_cover)||imageUrl(aweme.video?.dynamic_cover);
+   const h=Number(aweme.video?.height)||null;
+   return {ok:true,platform:'douyin',detectedType:postType==='image'?'image':'video',
+     mediaCount:1,downloadReady:false,watermarkVerified:false,
+     items:[{id:String(aweme.aweme_id||aweme.awemeId||'1'),index:1,kind:'video',
+       title:String(aweme.desc||'Video Douyin').slice(0,180),thumbnail:cover,highestAvailableHeight:h,
+       watermarkVerified:false,downloadable:false,formats:[]}],
+     message:'Đã nhận diện metadata Douyin từ trang chia sẻ; chưa có bản tải không watermark được xác minh.'};
+ }
+ return {ok:false,error:'DOUYIN_SHARE_METADATA_UNAVAILABLE',detectedType:postType,
+   message:'Trang chia sẻ Douyin không cung cấp metadata media đầy đủ.'};
+}
+export async function inspectDouyinSharePage(url,postType='video'){
+ const u=new URL(url);
+ const match=u.pathname.match(/\/(?:video|note)\/(\d{8,25})/);
+ if(!match)return {ok:false,error:'DOUYIN_ID_MISSING',detectedType:postType};
+ const kind=postType==='image'?'note':'video';
+ const endpoint=new URL('https://www.iesdouyin.com/share/'+kind+'/'+match[1]+'/');
+ if(!hosts.has(endpoint.hostname))return {ok:false,error:'UNTRUSTED_HOST'};
+ let resp;try{
+  resp=await fetch(endpoint.href,{redirect:'manual',signal:AbortSignal.timeout(13000),
+    headers:{'user-agent':'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36','accept':'text/html,application/xhtml+xml','accept-language':'zh-CN,zh;q=0.9'}});
+  if(!resp.ok)return {ok:false,error:'DOUYIN_SHARE_RESTRICTED',detectedType:postType,httpStatus:resp.status};
+  if(Number(resp.headers.get('content-length')||0)>3_000_000)return {ok:false,error:'RESPONSE_TOO_LARGE',detectedType:postType};
+  const chunks=[];let total=0;
+  for await(const chunk of resp.body){total+=chunk.length;if(total>3_000_000)return {ok:false,error:'RESPONSE_TOO_LARGE',detectedType:postType};chunks.push(chunk)}
+  return parseDouyinShareMetadata(Buffer.concat(chunks).toString('utf8'),postType);
+ }catch{return {ok:false,error:'DOUYIN_SHARE_NETWORK_FAILED',detectedType:postType}}
+}
