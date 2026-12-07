@@ -56,7 +56,7 @@ export function normalizeSocialMetadata(metadata,platform){
 export async function inspectSocialMedia(url,platform,extractor){
  const u=validateSocialUrl(url,platform);
  if(!u)return {ok:false,error:'UNSUPPORTED_URL',platform};
- if(platform==='threads')return inspectThreadsPublic(u);
+ if(platform==='threads')return inspectThreadsPublic(u,extractor||fetch);
  let extract=extractor;
  if(!extract){try{({default:extract}=await import('youtube-dl-exec'))}
    catch{return {ok:false,platform,error:'EXTRACTOR_UNAVAILABLE'}}}
