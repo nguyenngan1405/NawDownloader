@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {buildZip,preparePhotoDownload,allowedImageSource} from '../src/photo-download.mjs';
+const jpeg=Buffer.concat([Buffer.from([255,216,255,224]),Buffer.alloc(256,13)]);
+const base={ok:true,platform:'tiktok',items:[
+ {index:1,kind:'image',watermarkVerified:true,downloadable:true,originalUrl:'https://p16.tiktokcdn.com/abc.jpg'},
+ {index:2,kind:'image',watermarkVerified:true,downloadable:true,originalUrl:'https://p16.tiktokcdn.com/def.jpg'}]};
+test('reject private endpoints, unknown hosts, and similar deceptive hostnames',()=>{
+ assert.equal(allowedImageSource('https://p16.tiktokcdn.com/a.jpg'),true);
+ assert.equal(allowedImageSource('https://tiktokcdn.com.evil.org/a.jpg'),false);
+ assert.equal(allowedImageSource('https://127.0.0.1/a.jpg'),false);
+ assert.equal(allowedImageSource('http://p16.tiktokcdn.com/a.jpg'),false);
+});
+test('no verification means selected images never trigger a fetch',async()=>{
+ let called=false;
+ const inspect=async()=>({...base,items:base.items.map(x=>({...x,watermarkVerified:false}))});
+ await assert.rejects(()=>preparePhotoDownload('https://www.tiktok.com/@a/photo/1','tiktok',[1],{
+  inspect,fetcher:async()=>{called=true}
+ }),e=>e.code==='PHOTO_NOT_WATERMARK_VERIFIED');
+ assert.equal(called,false);
+});
+test('download one independently verified image with strict JPEG signature',async()=>{
+ const inspect=async()=>base;
+ const fetcher=async()=>({ok:true,status:200,headers:{get:(k)=>k==='content-type'?'image/jpeg':null},
+  body:(async function*(){yield jpeg})()});
+ const result=await preparePhotoDownload('https://www.tiktok.com/@a/photo/1','tiktok',[1],{inspect,fetcher});
+ assert.equal(result.mime,'image/jpeg');
+ assert.deepEqual(result.data,jpeg);
+});
+test('bundle two verified images into a readable ZIP',async()=>{
+ const inspect=async()=>base;
+ const fetcher=async()=>({ok:true,status:200,headers:{get:(k)=>k==='content-type'?'image/jpeg':null},
+  body:(async function*(){yield jpeg})()});
+ const result=await preparePhotoDownload('https://www.tiktok.com/@a/photo/1','tiktok',[1,2],{inspect,fetcher});
+ assert.equal(result.mime,'application/zip');
+ assert.equal(result.filename,'NawDownloader-album.zip');
+ assert.equal(result.data.readUInt32LE(0),0x04034b50);
+ assert.equal(result.data.readUInt32LE(result.data.length-22),0x06054b50);
+});
+test('no selection, duplicate selection, and excessive selection rejected',async()=>{
+ for(const indexes of [[],[1,1],Array.from({length:13},(_,i)=>i+1)]){
+ await assert.rejects(()=>preparePhotoDownload('https://www.tiktok.com/@a/photo/1','tiktok',indexes),
+  e=>e.code==='PHOTO_SELECTION_INVALID');
+ }
+});
