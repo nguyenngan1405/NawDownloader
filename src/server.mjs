@@ -1,3 +1,4 @@
+import {prepareAudioDownload,AudioDownloadError} from './audio-download.mjs';
 import http from 'node:http';
 import { URL } from 'node:url';
 import { readFile } from 'node:fs/promises';
@@ -48,7 +49,7 @@ const server=http.createServer(async(req,res)=>{
       res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','content-security-policy':"default-src 'none'; img-src https:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",'x-content-type-options':'nosniff'});
       return res.end(html);
     }
-    if (req.method==='GET' && (path==='/' || path==='/health')) return json(res,200,{ok:true,name:'Naw Downloader',version:'0.5.0',status:'online',downloadReady:false});
+    if (req.method==='GET' && (path==='/' || path==='/health')) return json(res,200,{ok:true,name:'Naw Downloader',version:'0.6.0',status:'online',downloadReady:false});
     if (req.method==='GET' && path.startsWith('/api/diagnostic/social/')) {
       const id=path.slice('/api/diagnostic/social/'.length);
       const sample=socialSamples.find(x=>x.id===id);
@@ -83,7 +84,29 @@ const server=http.createServer(async(req,res)=>{
       const result=await inspectMedia('https://www.tiktok.com/@vdhiep2k1/video/7689794910924410132','tiktok');
       return json(res,result.ok?200:422,result);
     }
-    if (req.method==='GET' && path==='/api/capabilities') return json(res,200,{ok:true,platforms:Object.keys(providers),photoSelectionPreview:true,highestAvailableQualityMetadata:true,noWatermarkRequired:true,downloadReady:false,notes:'Preview and metadata only; no watermark-free download has been verified.'});
+    if (req.method==='GET' && path==='/api/capabilities') return json(res,200,{ok:true,platforms:Object.keys(providers),photoSelectionPreview:true,highestAvailableQualityMetadata:true,noWatermarkRequired:true,downloadReady:false,audioM4aEnabled:true,notes:'M4A audio extraction is enabled for supported public video URLs; image/video downloads remain blocked until original no-watermark verification.'});
+    if (req.method==='POST' && path==='/api/download/audio') {
+      let raw='';
+      for await(const chunk of req){
+        raw+=chunk;
+        if(Buffer.byteLength(raw)>MAX_BYTES)return json(res,413,{ok:false,error:'REQUEST_TOO_LARGE'});
+      }
+      let body;try{body=JSON.parse(raw)}catch{return json(res,400,{ok:false,error:'INVALID_JSON'})}
+      const parsed=classify(body?.url);
+      if(parsed.error)return json(res,400,{ok:false,error:parsed.error});
+      try{
+        const media=await prepareAudioDownload(parsed.url,parsed.platform);
+        res.writeHead(200,{'content-type':media.mime,
+          'content-disposition':'attachment; filename="NawDownloader-audio.m4a"',
+          'cache-control':'no-store','x-content-type-options':'nosniff',
+          'content-length':media.data.length});
+        return res.end(media.data);
+      }catch(e){
+        if(e instanceof AudioDownloadError)return json(res,e.status,{ok:false,error:e.code,message:e.message});
+        console.error('[audio download] Unexpected failure');
+        return json(res,500,{ok:false,error:'AUDIO_SERVER_ERROR',message:'Lỗi máy chủ xử lý âm thanh.'});
+      }
+    }
     if (req.method==='POST' && (path==='/api/resolve' || path==='/api/inspect')) {
       let raw='';
       for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>MAX_BYTES) return json(res,413,{ok:false,error:'REQUEST_TOO_LARGE'})}
