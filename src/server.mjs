@@ -1,0 +1,47 @@
+import http from 'node:http';
+import { URL } from 'node:url';
+
+const PORT = Number(process.env.PORT || 3000);
+const MAX_BYTES = 8192;
+const providers = {
+  tiktok: ['tiktok.com', 'www.tiktok.com', 'vm.tiktok.com', 'vt.tiktok.com'],
+  douyin: ['douyin.com', 'www.douyin.com', 'v.douyin.com'],
+  facebook: ['facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.watch'],
+  instagram: ['instagram.com', 'www.instagram.com'],
+  threads: ['threads.net', 'www.threads.net', 'threads.com', 'www.threads.com'],
+  x: ['x.com', 'www.x.com', 'twitter.com', 'www.twitter.com'],
+  pinterest: ['pinterest.com', 'www.pinterest.com', 'pin.it'],
+  xiaohongshu: ['xiaohongshu.com', 'www.xiaohongshu.com', 'xhslink.com'],
+  snapchat: ['snapchat.com', 'www.snapchat.com'],
+  youtube: ['youtube.com', 'www.youtube.com', 'youtu.be', 'm.youtube.com'],
+  bilibili: ['bilibili.com', 'www.bilibili.com', 'b23.tv'],
+};
+const json=(res,status,value)=>{const body=JSON.stringify(value);res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','content-length':Buffer.byteLength(body)});res.end(body)};
+function classify(input) {
+  if (typeof input !== 'string' || input.length > 4096) return {error:'INVALID_URL'};
+  let u;
+  try {u=new URL(input.trim())} catch {return {error:'INVALID_URL'}}
+  if (u.protocol !== 'https:' || u.username || u.password || u.port || u.hash.length > 2048) return {error:'UNSUPPORTED_URL'};
+  const hostname=u.hostname.toLowerCase();
+  const platform=Object.entries(providers).find(([,domains])=>domains.includes(hostname))?.[0];
+  if (!platform) return {error:'UNSUPPORTED_PLATFORM'};
+  return {platform, url:u.toString()};
+}
+const server=http.createServer(async(req,res)=>{
+  try {
+    const path=new URL(req.url || '/', 'http://localhost').pathname;
+    if (req.method==='GET' && (path==='/' || path==='/health')) return json(res,200,{ok:true,name:'Naw Downloader',version:'0.1.0',status:'online',downloadReady:false});
+    if (req.method==='GET' && path==='/api/capabilities') return json(res,200,{ok:true,platforms:Object.keys(providers),photoSelection:true,highestAvailableQuality:true,noWatermarkRequired:true,downloadReady:false,notes:'Only URL validation is implemented. No extraction or no-watermark verification yet.'});
+    if (req.method==='POST' && path==='/api/resolve') {
+      let raw='';
+      for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>MAX_BYTES) return json(res,413,{ok:false,error:'REQUEST_TOO_LARGE'})}
+      let body;try {body=JSON.parse(raw)}catch{return json(res,400,{ok:false,error:'INVALID_JSON'})}
+      const result=classify(body?.url);
+      if(result.error)return json(res,400,{ok:false,error:result.error});
+      return json(res,501,{ok:false,platform:result.platform,error:'EXTRACTOR_NOT_CONFIGURED',message:'Chưa có bộ xử lý được kiểm thử để tải không watermark; không trả về tệp có watermark.',media:[]});
+    }
+    return json(res,404,{ok:false,error:'NOT_FOUND'});
+  }catch(e){return json(res,500,{ok:false,error:'SERVER_ERROR'})}
+});
+if(process.env.NODE_ENV!=='test') server.listen(PORT,'0.0.0.0',()=>console.log(`NAW listening on ${PORT}`));
+export {server,classify};
