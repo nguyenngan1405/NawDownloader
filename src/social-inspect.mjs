@@ -61,14 +61,14 @@ export async function inspectSocialMedia(url,platform,extractor){
  if(!extract){try{({default:extract}=await import('youtube-dl-exec'))}
    catch{return {ok:false,platform,error:'EXTRACTOR_UNAVAILABLE'}}}
  try{
-  const metadata=await extract(u.href,{dumpSingleJson:true,skipDownload:true,noWarnings:true,
+  const metadata=await extract(u.origin+u.pathname,{dumpSingleJson:true,skipDownload:true,noWarnings:true,
    noPlaylist:true,noCacheDir:true,ignoreErrors:false},{timeout:25000,maxBuffer:5*1024*1024});
   const result=normalizeSocialMetadata(metadata,platform);
   return result.ok?result:{ok:false,platform,error:'SOCIAL_MEDIA_NOT_FOUND',message:'Không tìm thấy media trong bài đăng công khai.'};
  }catch(e){
   const detail=String(e?.stderr||e?.message||'');
   const restricted=/login|log in|sign in|cookies|private|403|429|checkpoint|authentication|not available/i.test(detail);
-  console.info('[social inspection]',platform,restricted?'RESTRICTED':'EXTRACTION_FAILED');
+  console.info('[social inspection]',platform,restricted?'RESTRICTED':'EXTRACTION_FAILED',detail.replace(/https?:\/\/[^\s]+/g,'[URL]').replace(/(cookie|token|session|authorization)\s*[:=]\s*[^\s]+/gi,'$1=[REDACTED]').slice(0,600));
   return {ok:false,platform,error:restricted?'SOCIAL_ACCESS_RESTRICTED':'SOCIAL_EXTRACTION_FAILED',
     detectedType:recognizeSocialType(u.href,platform),
     message:restricted?'Nền tảng yêu cầu đăng nhập hoặc hạn chế truy cập từ máy chủ.':
@@ -78,8 +78,28 @@ export async function inspectSocialMedia(url,platform,extractor){
 async function inspectThreadsPublic(u,fetcher=fetch){
  // Threads does not have a dependable built-in yt-dlp extractor.
  // Only use Open Graph metadata as a single-post preview, never as a gallery or download.
- const safe=u.origin+u.pathname;
- if(!/^\/@[^/]+\/post\/[^/]+/.test(u.pathname)&&!/^\/t\/[^/]+/.test(u.pathname))
+ let target=u;
+ // threads.com/share/ID is a short sharing link: resolve only trusted Threads
+ // redirects before looking for post metadata.
+ if(/^\/share\/[^/]+\/?$/.test(u.pathname)){
+   let resolved=false;
+   for(let i=0;i<5;i++){
+     let resp;
+     try{resp=await fetcher(target.origin+target.pathname,{redirect:'manual',signal:AbortSignal.timeout(9000),
+       headers:{accept:'text/html','user-agent':'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile Safari/604.1'}})}
+     catch{return {ok:false,platform:'threads',error:'THREADS_SHARE_NETWORK_FAILED'}}
+     if(resp.status>=300&&resp.status<400){
+       let next;try{next=new URL(resp.headers.get('location'),target)}catch{return {ok:false,platform:'threads',error:'THREADS_BAD_REDIRECT'}}
+       if(!validateSocialUrl(next.href,'threads'))return {ok:false,platform:'threads',error:'THREADS_UNSAFE_REDIRECT'};
+       target=next;
+       if(/^\/@[^/]+\/post\/[^/]+/.test(target.pathname)||/^\/t\/[^/]+/.test(target.pathname)){resolved=true;break}
+     }else break;
+   }
+   if(!resolved)return {ok:false,platform:'threads',error:'THREADS_SHARE_UNRESOLVED',
+     message:'Không mở được liên kết chia sẻ Threads thành bài đăng gốc.'};
+ }
+ const safe=target.origin+target.pathname;
+ if(!/^\/@[^/]+\/post\/[^/]+/.test(target.pathname)&&!/^\/t\/[^/]+/.test(target.pathname))
   return {ok:false,platform:'threads',error:'THREADS_UNSUPPORTED_POST_URL',
    message:'Chỉ hỗ trợ liên kết bài đăng Threads công khai.'};
  let html='';
