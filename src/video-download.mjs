@@ -1,3 +1,4 @@
+import {downloadDouyinPlayback} from './douyin-original.mjs';
 // High-quality video download with a strict positive no-watermark metadata gate.
 // Unknown or watermarked variants are never silently downloaded.
 import {mkdtemp,readdir,readFile,rm,stat} from 'node:fs/promises';
@@ -38,7 +39,7 @@ export function chooseNoWatermarkFormat(formats,platform='tiktok'){
  return clean[0]||null;
 }
 
-export async function prepareVideoDownload(url,platform,{executor,resolve=resolveShareLink}={}){
+export async function prepareVideoDownload(url,platform,{executor,resolve=resolveShareLink,douyinFetch=downloadDouyinPlayback}={}){
  if(!['tiktok','douyin','facebook'].includes(platform))
   throw new VideoDownloadError('VIDEO_PLATFORM_UNSUPPORTED','Nền tảng chưa hỗ trợ tải video.');
  if(running)throw new VideoDownloadError('VIDEO_BUSY','Máy chủ miễn phí đang tải một video khác.',429);
@@ -53,6 +54,13 @@ export async function prepareVideoDownload(url,platform,{executor,resolve=resolv
  }
  running=true;let dir;
  try{
+  let directDouyinError=null;
+  if(platform==='douyin'){
+   try{
+    const source=await douyinFetch(url);
+    return {...source,quality:{height:null,formatId:'douyin-play_addr'}};
+   }catch(e){directDouyinError=e?.code||'DOUYIN_DIRECT_UNAVAILABLE';}
+  }
   let run=executor;
   if(!run){try{({default:run}=await import('youtube-dl-exec'))}
    catch{throw new VideoDownloadError('VIDEO_TOOL_MISSING','Chưa cài bộ trích xuất video.',503)}}
@@ -60,10 +68,13 @@ export async function prepareVideoDownload(url,platform,{executor,resolve=resolv
   try{
    metadata=await run(target,{dumpSingleJson:true,skipDownload:true,noWarnings:true,
     noPlaylist:true,noCacheDir:true}, {timeout:25000,maxBuffer:5*1024*1024});
-  }catch{throw new VideoDownloadError('VIDEO_METADATA_FAILED','Chưa đọc được metadata video công khai.')}
+  }catch{throw new VideoDownloadError('VIDEO_METADATA_FAILED',platform==='douyin'?
+    'Douyin hạn chế yt-dlp và không tải được nguồn phát trực tiếp ('+(directDouyinError||'UNKNOWN')+').':
+    'Chưa đọc được metadata video công khai.')}
   if(Number(metadata.duration)>600)throw new VideoDownloadError('VIDEO_TOO_LONG','Bản miễn phí chỉ hỗ trợ video tối đa 10 phút.');
   const variant=chooseNoWatermarkFormat(metadata.formats,platform);
   if(!variant)throw new VideoDownloadError('VIDEO_NO_CLEAN_SOURCE',
+    platform==='douyin'?'Douyin không cung cấp định dạng video đã xác minh không logo.':
     'Không tìm thấy nguồn phát video không logo trong các định dạng TikTok trả về. Không dùng nguồn download_addr có thể gắn watermark.');
   dir=await mkdtemp(join(tmpdir(),'naw-video-'));
   const outfile=join(dir,'naw-video.%(ext)s');
