@@ -100,5 +100,6 @@ export async function inspectInstagramGraphql(postUrl,fetcher=fetch,docId=proces
   }catch{attempted.push({path,reason:'NETWORK_FAILED'})}
  }
  console.info('[Instagram public graphql]',JSON.stringify(attempted));
- return {ok:false,error:'INSTAGRAM_GRAPHQL_NO_USABLE_METADATA'};
+ const blocked=attempted.some(x=>x.status===401||x.status===403||x.status===429);
+ return {ok:false,error:blocked?'INSTAGRAM_PUBLIC_SESSION_REQUIRED':'INSTAGRAM_GRAPHQL_NO_USABLE_METADATA'};
 }
