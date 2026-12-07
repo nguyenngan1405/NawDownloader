@@ -1,15 +1,22 @@
 // Public Instagram photo metadata parser, preview-only. Never use a post cover
 // as a substitute for a carousel or imply verified watermark-free originals.
 function imageUrl(obj){
- const candidates=[obj?.display_url,obj?.displayUrl,obj?.image_versions2?.candidates?.[0]?.url,
- obj?.image_versions?.[0]?.url,obj?.image?.url,obj?.thumbnail_src];
- return candidates.find(x=>typeof x==='string'&&/^https:\/\//.test(x))||null;
+ const versions=[...(obj?.image_versions2?.candidates||[]),...(obj?.image_versions||[])];
+ const largest=versions.filter(x=>x&&typeof x==='object').sort((a,b)=>
+   (Number(b.width)||0)*(Number(b.height)||0)-(Number(a.width)||0)*(Number(a.height)||0));
+ const candidates=[obj?.display_url,obj?.displayUrl,...largest.map(v=>v.url||v.src),
+   obj?.image?.url,obj?.thumbnail_src];
+ return candidates.find(x=>{
+  if(typeof x!=='string')return false;
+  try{const u=new URL(x);return u.protocol==='https:'&&!u.username&&!u.password}catch{return false}
+ })||null;
 }
 function collectMedia(root){
  const found=[];const seen=new WeakSet();let carouselDetected=false;
  const add=(node)=>{
   if(!node||typeof node!=='object')return;
-  const imgs=node.edge_sidecar_to_children?.edges?.map(x=>x.node)||node.carousel_media||node.carouselMedia;
+  const imgs=node.edge_sidecar_to_children?.edges?.map(x=>x.node)||
+  node.carousel_media||node.carouselMedia||node.carousel_media?.items||node.carousel_media?.edges?.map(x=>x.node);
   if(Array.isArray(imgs)&&imgs.length){carouselDetected=true;
    for(const img of imgs.slice(0,40)){
     if(img?.is_video===true||img?.media_type===2)continue;
