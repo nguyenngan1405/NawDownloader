@@ -60,3 +60,14 @@ test('fallback to /api/graphql when legacy endpoint returns HTML',async()=>{
  assert.equal(result.ok,true);
  assert.equal(calls.at(-1),'https://www.instagram.com/api/graphql');
 });
+
+test('anonymous GraphQL HTTP 401 yields actionable upstream restriction',async()=>{
+ const fake=async(url,req)=>{
+  if(req.method==='GET')return {ok:true,headers:{get:()=>null}};
+  if(url.endsWith('/graphql/query'))return {ok:false,status:401};
+  return {ok:true,headers:{get:()=>null},
+    body:(async function*(){yield Buffer.from('<!doctype html>Not available</html>')})()};
+ };
+ const r=await inspectInstagramGraphql('https://www.instagram.com/p/DgnT7I8IMSu/',fake);
+ assert.equal(r.error,'INSTAGRAM_PUBLIC_SESSION_REQUIRED');
+});
