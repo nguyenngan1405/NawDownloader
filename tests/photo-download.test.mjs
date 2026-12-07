@@ -75,3 +75,22 @@ test('reject thumbnail-only and spoofed original source kinds',async()=>{
   e=>e.code==='PHOTO_ORIGINAL_UNAVAILABLE');
  }
 });
+
+test('Douyin first-party image-post original downloads without reinspection',async()=>{
+ let inspectCalls=0;
+ const inspect=async()=>{inspectCalls++;return {ok:true,items:[{
+  index:1,kind:'image',originalSourceKind:'douyin-post-image',
+  originalUrl:'https://p16.douyinpic.com/original.jpeg',downloadable:true,
+  watermarkVerified:false
+ }]}};
+ const fetcher=async()=>({ok:true,status:200,headers:{get:k=>k==='content-type'?'image/jpeg':null},
+  body:(async function*(){yield jpeg})()});
+ const result=await preparePhotoDownload('https://v.douyin.com/mV07FRFJKe4/','douyin',[1],{inspect,fetcher});
+ assert.equal(inspectCalls,1);
+ assert.equal(result.mime,'image/jpeg');
+});
+test('Douyin cover-only preview remains unavailable for photo download',async()=>{
+ const inspect=async()=>({ok:true,items:[{index:1,kind:'image',downloadable:false,thumbnail:'https://p16.douyinpic.com/cover.jpg'}]});
+ await assert.rejects(()=>preparePhotoDownload('https://v.douyin.com/SIMSCNLrLEg/','douyin',[1],{inspect}),
+  err=>err.code==='PHOTO_ORIGINAL_UNAVAILABLE');
+});
