@@ -16,7 +16,7 @@ test('no verification means selected images never trigger a fetch',async()=>{
  const inspect=async()=>({...base,items:base.items.map(x=>({...x,watermarkVerified:false}))});
  await assert.rejects(()=>preparePhotoDownload('https://www.tiktok.com/@a/photo/1','tiktok',[1],{
   inspect,fetcher:async()=>{called=true}
- }),e=>e.code==='PHOTO_NOT_WATERMARK_VERIFIED');
+ }),e=>e.code==='PHOTO_ORIGINAL_UNAVAILABLE');
  assert.equal(called,false);
 });
 test('download one independently verified image with strict JPEG signature',async()=>{
@@ -55,4 +55,23 @@ test('more than 12 selected photos is allowed when files are small and verified'
    many.map(x=>x.index),{inspect,fetcher});
  assert.equal(data.mime,'application/zip');
  assert.equal(data.data.readUInt16LE(data.data.length-22+10),16);
+});
+
+test('allow first-party TikTok imagePost original without watermark flag',async()=>{
+ const inspect=async()=>({ok:true,items:[{index:1,kind:'image',watermarkVerified:false,
+  downloadable:true,originalSourceKind:'imagePost.imageURL',
+  originalUrl:'https://p16.tiktokcdn.com/original-photo.jpeg'}]});
+ const fetcher=async()=>({ok:true,status:200,headers:{get:k=>k==='content-type'?'image/jpeg':null},
+  body:(async function*(){yield jpeg})()});
+ const result=await preparePhotoDownload('https://www.tiktok.com/@a/photo/1','tiktok',[1],{inspect,fetcher});
+ assert.equal(result.mime,'image/jpeg');
+ assert.deepEqual(result.data,jpeg);
+});
+test('reject thumbnail-only and spoofed original source kinds',async()=>{
+ for(const originalSourceKind of ['displayImage','thumbnail',undefined]){
+ const inspect=async()=>({ok:true,items:[{index:1,kind:'image',downloadable:true,
+  originalUrl:'https://p16.tiktokcdn.com/thumb.jpg',originalSourceKind}]});
+ await assert.rejects(()=>preparePhotoDownload('https://www.tiktok.com/@a/photo/1','tiktok',[1],{inspect}),
+  e=>e.code==='PHOTO_ORIGINAL_UNAVAILABLE');
+ }
 });
