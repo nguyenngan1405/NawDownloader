@@ -184,6 +184,27 @@ const server=http.createServer(async(req,res)=>{
 });
 if(process.env.NODE_ENV!=='test') server.listen(PORT,'0.0.0.0',()=>{
   console.log(`NAW listening on ${PORT}`);
+  if(process.env.RUN_DOUYIN_PHOTO_COUNT_DIAGNOSTIC==='1'){
+    (async()=>{
+      const url='https://v.douyin.com/tQqsTkh_lfA/';
+      try{
+        const {resolveShareLink}=await import('./share-links.mjs');
+        const {inspectDouyinPhotos}=await import('./douyin-photos.mjs');
+        const {inspectDouyinSharePage}=await import('./douyin-share.mjs');
+        const resolved=await resolveShareLink(url,'douyin');
+        console.info('[Douyin flower resolve]',JSON.stringify({ok:resolved.ok,type:resolved.detectedType,path:(()=>{try{return new URL(resolved.url).pathname}catch{return null}})()}));
+        if(!resolved.ok)return;
+        const main=await inspectDouyinPhotos(resolved.url);
+        const share=await inspectDouyinSharePage(resolved.url,'image');
+        console.info('[Douyin flower count]',JSON.stringify({
+          main:{ok:main.ok,count:main.mediaCount||0,error:main.error},
+          share:{ok:share.ok,count:share.mediaCount||0,error:share.error},
+          mainUnique:new Set((main.items||[]).map(x=>x.thumbnail)).size,
+          shareUnique:new Set((share.items||[]).map(x=>x.thumbnail)).size
+        }));
+      }catch(e){console.info('[Douyin flower count]',JSON.stringify({error:e.code||'UNKNOWN'}))}
+    })().catch(()=>{});
+  }
   if(process.env.RUN_DOUYIN_AUDIO_DIAGNOSTIC==='1'){
     (async()=>{
       try{
