@@ -6,7 +6,7 @@ function mediaIdentityFromUrl(raw){
    const u=new URL(raw);
    // Douyin CDNs commonly deliver the same image on different hosts and
    // transformations, e.g. /image-id~tplv-*.image?signed-query.
-   const path=u.pathname.split('~tplv-')[0].replace(/\\/+/g,'/');
+   const path=u.pathname.split('~tplv-')[0];
    const basename=path.split('/').at(-1)||'';
    const trusted=/(^|\\.)(douyinpic\\.com|douyincdn\\.com|douyincdn\\.cn|byteimg\\.com|snssdk\\.com)$/i.test(u.hostname);
    if(trusted&&path.length>28&&basename.length>16)return 'douyin-path:'+path;
