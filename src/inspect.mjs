@@ -1,3 +1,4 @@
+import { summarizeFormats } from './formats.mjs';
 // Preview-only extraction. Never return or fetch arbitrary media URLs.
 export async function inspectMedia(inputUrl, platform) {
   if (platform !== 'tiktok') {
@@ -36,8 +37,8 @@ export async function inspectMedia(inputUrl, platform) {
   const https=(s)=>typeof s==='string' && /^https:\/\/[^\s]+$/i.test(s)?s:null;
   const items=entries.filter(Boolean).slice(0,60).map((item,i)=>{
     const formats=Array.isArray(item.formats)?item.formats:[];
-    const videos=formats.filter(f=>f.vcodec && f.vcodec!=='none' && f.height>0);
-    const maxHeight=videos.length?Math.max(...videos.map(f=>Number(f.height)||0)):Number(item.height)||null;
+    const candidates=summarizeFormats(formats);
+    const maxHeight=candidates.length?Math.max(...candidates.map(f=>f.height||0)):Number(item.height)||null;
     return {
       id:String(item.id||i+1).slice(0,100),
       index:i+1,
@@ -45,6 +46,7 @@ export async function inspectMedia(inputUrl, platform) {
       thumbnail:https(item.thumbnail)||https(item.thumbnails?.at?.(-1)?.url),
       kind:item.ext==='jpg'||item.ext==='png'||item.ext==='webp'?'image':'video',
       highestAvailableHeight:maxHeight,
+      formats:candidates,
       watermarkVerified:false,
       downloadable:false
     };
