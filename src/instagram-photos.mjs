@@ -39,6 +39,35 @@ function collectMedia(root){
  walk(root);
  return {urls:found.slice(0,40),carouselDetected};
 }
+// Decode JSON objects embedded in scripts without evaluating JavaScript.
+export function parseEmbeddedInstagramPayloads(html){
+ const markerList=['window.__additionalDataLoaded(', 'window._sharedData =', 'shortcode_media":', 'xdt_shortcode_media":', '"xdt_api__v1__media__shortcode__web_info"'];
+ const results=[];
+ for(const marker of markerList){
+  let pos=0;
+  for(let n=0;n<8;n++){
+   const hit=html.indexOf(marker,pos);if(hit<0)break;
+   pos=hit+marker.length;
+   let open;
+   if(marker.endsWith('":'))open=html.lastIndexOf('{',hit);
+   else if(marker.startsWith('"'))open=html.lastIndexOf('{',hit);
+   else open=html.indexOf('{',hit+marker.length);
+   if(open<0||hit-open>400000)continue;
+   let depth=0,quoted=false,escape=false;
+   for(let i=open;i<Math.min(html.length,open+1800000);i++){
+    const c=html[i];
+    if(quoted){if(escape)escape=false;else if(c==='\\')escape=true;else if(c==='"')quoted=false;continue}
+    if(c==='"'){quoted=true;continue}
+    if(c==='{')depth++;
+    else if(c==='}'&&--depth===0){
+     try{results.push(JSON.parse(html.slice(open,i+1)))}catch{}
+     break;
+    }
+   }
+  }
+ }
+ return results;
+}
 export function parseInstagramPhotoHtml(html){
  const blobs=[];
  const scripts=html.match(/<script\b[^>]*>[\s\S]*?<\/script>/gi)||[];
@@ -51,6 +80,7 @@ export function parseInstagramPhotoHtml(html){
   }
  }
  let best=[];
+ blobs.push(...parseEmbeddedInstagramPayloads(html));
  for(const blob of blobs){
    const result=collectMedia(blob);
    if(result.urls.length>best.length)best=result.urls;
@@ -62,22 +92,27 @@ export async function inspectInstagramPhoto(url,fetcher=fetch){
  if(!['instagram.com','www.instagram.com'].includes(u.hostname)||!/^\/p\/[\w-]+\/?$/.test(u.pathname))
   return {ok:false,platform:'instagram',error:'INSTAGRAM_PHOTO_URL_UNSUPPORTED'};
  const endpoint=u.origin+u.pathname;
+ const diagnostics=[];
  for(const variant of [endpoint,endpoint.replace(/\/$/,'')+'/embed/captioned/']){
   try{
    const response=await fetcher(variant,{redirect:'manual',signal:AbortSignal.timeout(12000),
      headers:{accept:'text/html','user-agent':'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1'}});
-   if(!response.ok)continue;
+   if(!response.ok){diagnostics.push({source:variant.includes('/embed/')?'embed':'post',http:response.status});continue}
    const chunks=[];let bytes=0;
    for await(const c of response.body){bytes+=c.length;if(bytes>2_000_000)break;chunks.push(Buffer.from(c))}
-   if(bytes>2_000_000)continue;
-   const found=parseInstagramPhotoHtml(Buffer.concat(chunks).toString('utf8'));
+   if(bytes>2_000_000){diagnostics.push({source:variant.includes('/embed/')?'embed':'post',error:'RESPONSE_TOO_LARGE'});continue}
+   const html=Buffer.concat(chunks).toString('utf8');
+   const found=parseInstagramPhotoHtml(html);
+   diagnostics.push({source:variant.includes('/embed/')?'embed':'post',http:response.status,bytes,hasMediaKeys:/shortcode_media|carousel_media|edge_sidecar_to_children|image_versions2/.test(html),images:found.length});
    if(found.length)return {ok:true,platform:'instagram',detectedType:'image',
     mediaCount:found.length,downloadReady:false,watermarkVerified:false,
     items:found.map((src,i)=>({id:String(i+1),index:i+1,kind:'image',title:'Ảnh '+(i+1),
       thumbnail:src,watermarkVerified:false,downloadable:false})),
     message:'Tìm thấy ảnh trong metadata công khai. Chưa xác minh được toàn bộ album hoặc nguồn không watermark.'};
-  }catch{}
+  }catch{diagnostics.push({source:variant.includes('/embed/')?'embed':'post',error:'NETWORK_OR_PARSE_FAILED'})}
  }
- return {ok:false,platform:'instagram',detectedType:'unknown',error:'INSTAGRAM_PHOTO_METADATA_UNAVAILABLE',
-   message:'Đây có thể là bài ảnh Instagram nhưng máy chủ chưa lấy được metadata ảnh. Không thay ảnh bìa cho album.'};
+ console.info('[Instagram photo diagnostic]',JSON.stringify(diagnostics));
+ const accessDenied=diagnostics.length>0&&diagnostics.every(x=>x.http===401||x.http===403||x.http===429);
+ return {ok:false,platform:'instagram',detectedType:'unknown',error:accessDenied?'INSTAGRAM_PUBLIC_ACCESS_RESTRICTED':'INSTAGRAM_PHOTO_METADATA_UNAVAILABLE',
+   message:accessDenied?'Instagram từ chối truy cập dữ liệu ảnh từ máy chủ. Không dùng ảnh bìa thay album.':'Đây có thể là bài ảnh Instagram nhưng máy chủ chưa lấy được metadata ảnh. Không thay ảnh bìa cho album.'};
 }
