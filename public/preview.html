@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Naw Downloader – Xem trước</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color-scheme:light}
+*{box-sizing:border-box}body{margin:0;background:#f4f5f8;color:#1c2130}
+main{max-width:780px;margin:auto;padding:20px}header{display:flex;gap:12px;align-items:center}
+.logo{background:#385ce9;color:white;padding:13px;border-radius:14px;font-weight:800}
+h1{font-size:24px;margin:0}small,.muted{color:#626d7e}
+section{background:white;padding:18px;border-radius:16px;margin-top:16px;box-shadow:0 1px 6px #0000000c}
+form{display:flex;gap:10px;margin:12px 0;flex-wrap:wrap}
+input[type=url]{flex:1;min-width:200px;border:1px solid #bec7d4;border-radius:10px;padding:12px;font-size:15px}
+button{cursor:pointer;border:0;background:#385ce9;color:#fff;border-radius:10px;padding:12px 16px;font-weight:650}
+button:disabled{background:#aeb7cb;cursor:not-allowed}
+.status{white-space:pre-wrap;color:#485366;margin:10px 0}.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.media{border:1px solid #e4e7ee;padding:8px;border-radius:11px;position:relative}
+.media img{width:100%;height:148px;object-fit:cover;background:#f4f5fa;border-radius:8px}
+.media label{display:flex;align-items:center;gap:7px;margin:6px 0}
+.media p{font-size:12px;margin:5px 0}.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.error{color:#a1202d} .tag{font-size:12px;border-radius:6px;padding:3px 6px;background:#f1f2f6}
+</style></head>
+<body><main>
+<header><span class="logo">NAW</span><div><h1>Naw Downloader</h1><small>Xem trước nội dung · phiên bản thử nghiệm</small></div></header>
+<section><strong>Nhập liên kết bài đăng</strong>
+<form id="form"><input id="url" type="url" placeholder="Dán link TikTok..." required pattern="https://.*"><button type="submit" id="inspect">Phân tích</button></form>
+<div id="status" class="status" role="status">Hiện chỉ hỗ trợ phân tích TikTok. Chức năng tải nội dung chưa được kích hoạt.</div></section>
+<section><div class="actions"><strong>Nội dung tìm được</strong><button type="button" id="all" disabled>Chọn tất cả ảnh</button><span id="count" class="muted">0 ảnh đã chọn</span></div>
+<div id="items" class="items" style="margin-top:14px"></div>
+<button type="button" id="download" disabled style="margin-top:12px">Tải ảnh đã chọn (chưa khả dụng)</button>
+<p class="muted">Naw Downloader không tải khi chưa xác minh được nguồn không watermark. Hình thu nhỏ có thể do TikTok cung cấp và không chứng minh video không có watermark.</p></section>
+</main>
+<script>
+const form=document.querySelector('#form'),input=document.querySelector('#url'),status=document.querySelector('#status'),items=document.querySelector('#items'),all=document.querySelector('#all'),count=document.querySelector('#count'),inspect=document.querySelector('#inspect');
+let photos=[];
+function update(){const n=photos.filter(p=>p.checked).length;count.textContent=n+' / '+photos.length+' ảnh đã chọn';all.disabled=!photos.length;all.textContent=n===photos.length?'Bỏ chọn tất cả':'Chọn tất cả ảnh'}
+function render(data){
+items.replaceChildren();photos=[];
+for(const item of (data.items||[])){
+const el=document.createElement('article');el.className='media';
+const img=document.createElement('img');img.alt='Ảnh thu nhỏ của '+(item.title||'nội dung');img.loading='lazy';img.referrerPolicy='no-referrer';if(item.thumbnail){try{const u=new URL(item.thumbnail);if(u.protocol==='https:')img.src=u.href}catch{}}el.append(img);
+const name=document.createElement('p');name.textContent=(item.title||'Nội dung').slice(0,100);el.append(name);
+const quality=document.createElement('p');quality.className='tag';quality.textContent=item.kind==='video'?'Video · '+(item.highestAvailableHeight||'?')+'p':'Ảnh';el.append(quality);
+if(item.kind==='image'){const label=document.createElement('label'),cb=document.createElement('input');cb.type='checkbox';cb.addEventListener('change',update);photos.push(cb);label.append(cb,document.createTextNode('Chọn ảnh #'+item.index));el.append(label)}
+else {const note=document.createElement('p');note.className='muted';note.textContent='Chưa xác minh không watermark';el.append(note)}
+items.append(el)
+}update();
+}
+form.addEventListener('submit',async e=>{e.preventDefault();inspect.disabled=true;status.textContent='Đang phân tích...';items.replaceChildren();photos=[];update();
+try{const r=await fetch('/api/inspect',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:input.value})});const d=await r.json();if(!d.ok){status.textContent=d.message||d.error||'Không phân tích được';status.className='status error';return}render(d);status.textContent='Đã nhận diện '+d.mediaCount+' nội dung. Chưa xác minh watermark; không cho phép tải xuống.';status.className='status'}
+catch{status.textContent='Không thể kết nối backend';status.className='status error'}
+finally{inspect.disabled=false}});
+all.addEventListener('click',()=>{const mark=!photos.every(p=>p.checked);photos.forEach(p=>p.checked=mark);update()});
+</script></body></html>
