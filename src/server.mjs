@@ -1,3 +1,4 @@
+import {preparePhotoDownload,PhotoDownloadError} from './photo-download.mjs';
 import {prepareVideoDownload,VideoDownloadError} from './video-download.mjs';
 import {prepareAudioDownload,AudioDownloadError} from './audio-download.mjs';
 import http from 'node:http';
@@ -85,7 +86,26 @@ const server=http.createServer(async(req,res)=>{
       const result=await inspectMedia('https://www.tiktok.com/@vdhiep2k1/video/7689794910924410132','tiktok');
       return json(res,result.ok?200:422,result);
     }
-    if (req.method==='GET' && path==='/api/capabilities') return json(res,200,{ok:true,platforms:Object.keys(providers),photoSelectionPreview:true,highestAvailableQualityMetadata:true,noWatermarkRequired:true,downloadReady:false,audioM4aEnabled:true,videoNoWatermarkGateEnabled:true,notes:'M4A audio extraction is enabled for supported public video URLs; image/video downloads remain blocked until original no-watermark verification.'});
+    if (req.method==='GET' && path==='/api/capabilities') return json(res,200,{ok:true,platforms:Object.keys(providers),photoSelectionPreview:true,highestAvailableQualityMetadata:true,noWatermarkRequired:true,downloadReady:false,audioM4aEnabled:true,videoNoWatermarkGateEnabled:true,photoZipNoWatermarkGateEnabled:true,notes:'M4A audio extraction is enabled for supported public video URLs; image/video downloads remain blocked until original no-watermark verification.'});
+    if (req.method==='POST' && path==='/api/download/images') {
+      let raw='';
+      for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>MAX_BYTES)return json(res,413,{ok:false,error:'REQUEST_TOO_LARGE'})}
+      let body;try{body=JSON.parse(raw)}catch{return json(res,400,{ok:false,error:'INVALID_JSON'})}
+      const parsed=classify(body?.url);
+      if(parsed.error)return json(res,400,{ok:false,error:parsed.error});
+      try{
+        const media=await preparePhotoDownload(parsed.url,parsed.platform,body?.indices);
+        res.writeHead(200,{'content-type':media.mime,
+         'content-disposition':'attachment; filename="'+media.filename+'"',
+         'cache-control':'no-store','x-content-type-options':'nosniff',
+         'content-length':media.data.length});
+        return res.end(media.data);
+      }catch(e){
+        if(e instanceof PhotoDownloadError)return json(res,e.status,{ok:false,error:e.code,message:e.message});
+        console.error('[photo download] Unexpected failure');
+        return json(res,500,{ok:false,error:'PHOTO_SERVER_ERROR'});
+      }
+    }
     if (req.method==='POST' && path==='/api/download/video') {
       let raw='';
       for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>MAX_BYTES)return json(res,413,{ok:false,error:'REQUEST_TOO_LARGE'})}
