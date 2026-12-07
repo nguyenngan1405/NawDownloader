@@ -34,6 +34,31 @@ function findAweme(root,depth=0,seen=new Set()){
  }}
  return null;
 }
+// Extract only playback URLs, never download_addr URLs that may contain a logo.
+// This is separate from the preview (thumbnail) URL. Keep URLs server-side.
+export function parseDouyinPlaybackSources(html){
+ const roots=[extractBalancedJson(html,'window._ROUTER_DATA'),extractBalancedJson(html,'_ROUTER_DATA')];
+ const m=html.match(/<script[^>]*id=["']RENDER_DATA["'][^>]*>([\\s\\S]*?)<\\/script>/i);
+ if(m)for(const raw of [m[1],(()=>{try{return decodeURIComponent(m[1])}catch{return ''}})()]){
+  try{roots.push(JSON.parse(raw));break}catch{}
+ }
+ for(const root of roots){
+  const aweme=findAweme(root);if(!aweme?.video)continue;
+  const v=aweme.video;
+  const play=[v.play_addr_h264,v.play_addr_265,v.play_addr,v.play_addr_lowbr,
+    ...(Array.isArray(v.bit_rate)?v.bit_rate.map(x=>x.play_addr):[]),
+    ...(Array.isArray(v.bitRate)?v.bitRate.map(x=>x.playAddr):[])];
+  const found=[];
+  for(const p of play){
+   for(const item of [...(p?.url_list||[]),...(p?.urlList||[])]){
+    if(typeof item!=='string')continue;
+    try{const u=new URL(item);if(u.protocol==='https:'&&!u.username&&!u.password&&!found.includes(u.href))found.push(u.href)}catch{}
+   }
+  }
+  return found;
+ }
+ return [];
+}
 export function parseDouyinShareMetadata(html,postType='video'){
  const candidates=[
    extractBalancedJson(html,'window._ROUTER_DATA'),
@@ -55,7 +80,7 @@ export function parseDouyinShareMetadata(html,postType='video'){
      mediaCount:1,downloadReady:false,watermarkVerified:false,
      items:[{id:String(aweme.aweme_id||aweme.awemeId||'1'),index:1,kind:'video',
        title:String(aweme.desc||'Video Douyin').slice(0,180),thumbnail:cover,highestAvailableHeight:h,
-       watermarkVerified:false,downloadable:false,formats:[]}],
+       watermarkVerified:false,downloadable:false,playbackSourceAvailable:parseDouyinPlaybackSources(html).length>0,formats:[]}],
      message:'Đã nhận diện metadata Douyin từ trang chia sẻ; chưa có bản tải không watermark được xác minh.'};
  }
  return {ok:false,error:'DOUYIN_SHARE_METADATA_UNAVAILABLE',detectedType:postType,
