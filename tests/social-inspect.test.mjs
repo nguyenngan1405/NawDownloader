@@ -37,8 +37,16 @@ test('fail closed for Instagram login wall',async()=>{
  assert.equal(result.error,'SOCIAL_ACCESS_RESTRICTED');
 });
 test('Threads public URL is accepted but not presented as verified download',async()=>{
- const result=await inspectSocialMedia('https://www.threads.com/@example/post/abc','threads');
+ const fake=async()=>({
+   ok:true,headers:{get:()=>null},body:(async function*(){yield Buffer.from(
+     '<html><meta property="og:title" content="Example post"><meta property="og:image" content="https://cdn.example/preview.jpg"></html>'
+   )})()
+ });
+ const result=await inspectSocialMedia('https://www.threads.com/@example/post/abc','threads',fake);
  assert.equal(result.platform,'threads');
- assert.equal(result.downloadReady,undefined); // may be unavailable without public preview
- assert.equal(result.ok,false||result.ok);
+ assert.equal(result.ok,true);
+ assert.equal(result.detectedType,'unknown');
+ assert.equal(result.items[0].kind,'preview');
+ assert.equal(result.items[0].downloadable,false);
+ assert.equal(result.downloadReady,false);
 });
