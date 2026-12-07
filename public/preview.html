@@ -36,7 +36,7 @@ const form=document.querySelector('#form'),input=document.querySelector('#url'),
 let photos=[];let lastData=null;const modeOptions=document.querySelector('#modeOptions');const radios=Object.fromEntries([...document.querySelectorAll('input[name="mode"]')].map(r=>[r.value,r]));
 function chooseKind(kind){const photo=kind==='image';document.querySelector('#download').hidden=false;modeOptions.hidden=false;radios.images.closest('label').hidden=!photo;radios.video.closest('label').hidden=photo;radios.audio.closest('label').hidden=photo;radios[photo?'images':'video'].checked=true;setMode()}
 
-function setMode(){const mode=document.querySelector('input[name="mode"]:checked').value;const d=lastData;const names={video:'Video chất lượng cao nhất',audio:'Âm thanh MP3/M4A',images:'Album ảnh'};document.querySelector('#selection').textContent='Đã chọn: '+names[mode]+'. '+(d?'Dữ liệu xem trước đã nhận. ':'')+'Chức năng tải chưa khả dụng vì chưa xác minh nguồn không watermark.';document.querySelector('#download').textContent=mode==='video'?'Tải video (chưa khả dụng)':mode==='audio'?'Tải âm thanh (chưa khả dụng)':'Tải ảnh đã chọn (chưa khả dụng)';}
+function setMode(){const mode=document.querySelector('input[name="mode"]:checked').value;const d=lastData;const names={video:'Video chất lượng cao nhất',audio:'Âm thanh M4A',images:'Album ảnh'};const audioReady=mode==='audio'&&d&&['tiktok','douyin','facebook'].includes(d.platform)&&d.items?.some(x=>x.kind==='video');const download=document.querySelector('#download');download.disabled=!audioReady;download.textContent=audioReady?'Tải âm thanh M4A':mode==='video'?'Tải video (chưa khả dụng)':mode==='audio'?'Không thể tải âm thanh bài này':'Tải ảnh đã chọn (chưa khả dụng)';document.querySelector('#selection').textContent='Đã chọn: '+names[mode]+'. '+(audioReady?'Có thể thử tách âm thanh từ video công khai; tùy khả năng truy cập của máy chủ.':'Tệp tải chưa khả dụng vì chưa xác minh được nguồn không watermark.');}
 document.querySelectorAll('input[name="mode"]').forEach(r=>r.addEventListener('change',setMode));setMode();
 function update(){const n=photos.filter(p=>p.checked).length;count.textContent=n+' / '+photos.length+' ảnh đã chọn';count.hidden=!photos.length;all.hidden=!photos.length;all.disabled=!photos.length;all.textContent=n===photos.length?'Bỏ chọn tất cả':'Chọn tất cả ảnh'}
 function render(data){
@@ -58,4 +58,22 @@ try{const r=await fetch('/api/inspect',{method:'POST',headers:{'content-type':'a
 catch(err){status.textContent='Lỗi kết nối hoặc phản hồi: '+(err?.message||'Không xác định')+'. Kiểm tra trạng thái Render và thử lại.';status.className='status error'}
 finally{inspect.disabled=false}});
 all.addEventListener('click',()=>{const mark=!photos.every(p=>p.checked);photos.forEach(p=>p.checked=mark);update()});
+document.querySelector('#download').addEventListener('click',async()=>{
+ const btn=document.querySelector('#download');
+ if(btn.disabled||!radios.audio.checked)return;
+ btn.disabled=true;status.className='status';status.textContent='Đang tạo tệp âm thanh M4A...';
+ try{
+  const response=await fetch('/api/download/audio',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:input.value})});
+  if(!response.ok){let error;try{error=await response.json()}catch{}
+   throw new Error(error?.message||('Máy chủ không tạo được âm thanh (HTTP '+response.status+').'))}
+  const blob=await response.blob();
+  if(!blob.type.startsWith('audio/')||blob.size<100)throw new Error('Phản hồi âm thanh không hợp lệ.');
+  const objectUrl=URL.createObjectURL(blob);
+  const anchor=document.createElement('a');anchor.href=objectUrl;anchor.download='NawDownloader-audio.m4a';anchor.style.display='none';
+  document.body.append(anchor);anchor.click();anchor.remove();
+  status.textContent='Đã tạo tệp M4A. Nếu iPhone mở trình phát, hãy dùng nút Chia sẻ → Lưu vào Tệp.';
+  setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);
+ }catch(error){status.className='status error';status.textContent=error?.message||'Không tải được âm thanh.'}
+ finally{setMode()}
+});
 </script></body></html>
