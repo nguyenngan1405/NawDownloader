@@ -2,12 +2,13 @@ import http from 'node:http';
 import { URL } from 'node:url';
 import { readFile } from 'node:fs/promises';
 import { inspectMedia } from './inspect.mjs';
+import { sampleCases } from './samples.mjs';
 
 const PORT = Number(process.env.PORT || 3000);
 const MAX_BYTES = 8192;
 const providers = {
   tiktok: ['tiktok.com', 'www.tiktok.com', 'vm.tiktok.com', 'vt.tiktok.com'],
-  douyin: ['douyin.com', 'www.douyin.com', 'v.douyin.com'],
+  douyin: ['douyin.com', 'www.douyin.com', 'v.douyin.com', 'm.douyin.com', 'iesdouyin.com', 'www.iesdouyin.com'],
   facebook: ['facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.watch'],
   instagram: ['instagram.com', 'www.instagram.com'],
   threads: ['threads.net', 'www.threads.net', 'threads.com', 'www.threads.com'],
@@ -20,6 +21,10 @@ const providers = {
 };
 const json=(res,status,value)=>{const body=JSON.stringify(value);res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','content-length':Buffer.byteLength(body)});res.end(body)};
 function classify(input) {
+  if(typeof input==='string' && !input.startsWith('https://')){
+    const match=input.match(/https:\/\/[^\s<>\u3000]+/);
+    if(match)input=match[0].replace(/[，。；、，]+$/,'');
+  }
   if (typeof input !== 'string' || input.length > 4096) return {error:'INVALID_URL'};
   let u;
   try {u=new URL(input.trim())} catch {return {error:'INVALID_URL'}}
@@ -37,7 +42,14 @@ const server=http.createServer(async(req,res)=>{
       res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','content-security-policy':"default-src 'none'; img-src https:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",'x-content-type-options':'nosniff'});
       return res.end(html);
     }
-    if (req.method==='GET' && (path==='/' || path==='/health')) return json(res,200,{ok:true,name:'Naw Downloader',version:'0.4.0',status:'online',downloadReady:false});
+    if (req.method==='GET' && (path==='/' || path==='/health')) return json(res,200,{ok:true,name:'Naw Downloader',version:'0.5.0',status:'online',downloadReady:false});
+    if (req.method==='GET' && path.startsWith('/api/diagnostic/case/')) {
+      const id=path.slice('/api/diagnostic/case/'.length);
+      const sample=sampleCases.find(x=>x.id===id);
+      if(!sample)return json(res,404,{ok:false,error:'SAMPLE_NOT_FOUND'});
+      const result=await inspectMedia(sample.url,sample.platform);
+      return json(res,result.ok?200:422,{sampleId:sample.id,...result});
+    }
     if (req.method==='GET' && path==='/api/diagnostic/shortlink-sample') {
       const result=await inspectMedia('https://vt.tiktok.com/ZSsTpTc3p/','tiktok');
       return json(res,result.ok?200:422,result);
@@ -73,6 +85,11 @@ const server=http.createServer(async(req,res)=>{
 if(process.env.NODE_ENV!=='test') server.listen(PORT,'0.0.0.0',()=>{
   console.log(`NAW listening on ${PORT}`);
   if (process.env.RUN_SAMPLE_DIAGNOSTIC==='1') {
+    Promise.allSettled(sampleCases.map(async sample=>{
+      const result=await inspectMedia(sample.url,sample.platform);
+      console.info('[Four-link regression]',sample.id,result.ok?'OK':result.error,
+        result.detectedType||'unknown',result.mediaCount||0);
+    })).catch(()=>console.error('[Four-link regression] UNEXPECTED_ERROR'));
     inspectMedia('https://vt.tiktok.com/ZSsTpTc3p/','tiktok')
       .then(result=>console.log('[Shortlink diagnostic result]', result.error || (result.ok?'OK '+result.mediaCount:'UNKNOWN')))
       .catch(()=>console.error('[Shortlink diagnostic result] UNEXPECTED_ERROR'));
