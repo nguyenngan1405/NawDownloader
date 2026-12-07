@@ -22,7 +22,15 @@ test('reject invalid and duplicated source image links', () => {
   {imageURL:{urlList:['https://cdn.example/1.jpeg']}},
  ]}};
  const html='<script id="SIGI_STATE">'+JSON.stringify(data)+'</script>';
- assert.deepEqual(parseTikTokPhotoHtml(html),[{url:'https://cdn.example/1.jpeg',width:null,height:null}]);
+ assert.deepEqual(parseTikTokPhotoHtml(html),[{url:'https://cdn.example/1.jpeg',width:null,height:null,originalUrl:'https://cdn.example/1.jpeg',originalSourceKind:'imagePost.imageURL'}]);
 });
 
 test('missing JSON does not invent album photos',()=>assert.deepEqual(parseTikTokPhotoHtml('<html></html>'),[]));
+
+test('displayImage-only photo never pretends to be a source image',()=>{
+ const payload={imagePost:{images:[{displayImage:{urlList:['https://p16.tiktokcdn.com/thumb.jpg']},imageWidth:360,imageHeight:480}]}};
+ const html='<script id="SIGI_STATE">'+JSON.stringify(payload)+'</script>';
+ const [photo]=parseTikTokPhotoHtml(html);
+ assert.equal(photo.url,'https://p16.tiktokcdn.com/thumb.jpg');
+ assert.equal(photo.originalUrl,undefined);
+});
