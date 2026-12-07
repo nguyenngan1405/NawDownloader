@@ -81,7 +81,7 @@ export function parseDouyinShareMetadata(html,postType='video'){
      items:[{id:String(aweme.aweme_id||aweme.awemeId||'1'),index:1,kind:'video',
        title:String(aweme.desc||'Video Douyin').slice(0,180),thumbnail:cover,highestAvailableHeight:h,
        watermarkVerified:false,downloadable:false,playbackSourceAvailable:parseDouyinPlaybackSources(html).length>0,formats:[]}],
-     message:'Đã nhận diện metadata Douyin từ trang chia sẻ; chưa có bản tải không watermark được xác minh.'};
+     message:'Đã nhận diện video Douyin từ trang chia sẻ. Có thể thử tải từ nguồn phát gốc nếu truy cập được; không dùng bản download_addr có thể có watermark.'};
  }
  return {ok:false,error:'DOUYIN_SHARE_METADATA_UNAVAILABLE',detectedType:postType,
    message:'Trang chia sẻ Douyin không cung cấp metadata media đầy đủ.'};
