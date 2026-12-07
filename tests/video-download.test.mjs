@@ -48,3 +48,19 @@ test('photo links are never passed to yt-dlp',async()=>{
   resolve:async()=>({ok:true,url,detectedType:'image'})}),e=>e.code==='NOT_A_VIDEO');
  assert.equal(called,false);
 });
+
+test('explicit no-watermark metadata flag is sufficient without format name',()=>{
+ const choice=chooseNoWatermarkFormat([
+  {format_id:'source720',format_note:'h264',vcodec:'h264',height:720,is_watermarked:false},
+  {format_id:'source1080',format_note:'h264',vcodec:'h264',height:1080,watermark:false},
+  {format_id:'source4k',format_note:'h264',vcodec:'h264',height:2160,has_watermark:true}
+ ]);
+ assert.equal(choice.format_id,'source1080');
+});
+test('an explicit watermark flag cannot be overridden by a format name',()=>{
+ const choice=chooseNoWatermarkFormat([
+  {format_id:'no-watermark-4k',vcodec:'h264',height:2160,watermark:true},
+  {format_id:'clean-720',vcodec:'h264',height:720,watermark:false}
+ ]);
+ assert.equal(choice.format_id,'clean-720');
+});
