@@ -1,6 +1,18 @@
 // Metadata-only Douyin slideshow inspection. No API tokens or login cookies.
 const LIMIT=3_000_000;
 const isHttps=s=>{try{const u=new URL(s);return u.protocol==='https:'}catch{return false}};
+function mediaIdentityFromUrl(raw){
+ try{
+   const u=new URL(raw);
+   // Douyin CDNs commonly deliver the same image on different hosts and
+   // transformations, e.g. /image-id~tplv-*.image?signed-query.
+   const path=u.pathname.split('~tplv-')[0].replace(/\\/+/g,'/');
+   const basename=path.split('/').at(-1)||'';
+   const trusted=/(^|\\.)(douyinpic\\.com|douyincdn\\.com|douyincdn\\.cn|byteimg\\.com|snssdk\\.com)$/i.test(u.hostname);
+   if(trusted&&path.length>28&&basename.length>16)return 'douyin-path:'+path;
+ }catch{}
+ return null;
+}
 export function parseDouyinPhotos(html){
  const candidate=[];
  const anchor=html.indexOf('window._ROUTER_DATA');
@@ -69,7 +81,7 @@ export function parseDouyinPhotos(html){
  const selected=collections[0].images;
  const unique=[],ids=new Set(),urls=new Set();
  for(const photo of selected){
-   const key=photo.identity;
+   const key=photo.identity||mediaIdentityFromUrl(photo.url);
    if((key&&ids.has(key))||urls.has(photo.url))continue;
    if(key)ids.add(key);
    urls.add(photo.url);
