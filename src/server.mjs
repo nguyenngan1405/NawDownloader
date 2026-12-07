@@ -32,6 +32,10 @@ const server=http.createServer(async(req,res)=>{
   try {
     const path=new URL(req.url || '/', 'http://localhost').pathname;
     if (req.method==='GET' && (path==='/' || path==='/health')) return json(res,200,{ok:true,name:'Naw Downloader',version:'0.2.0',status:'online',downloadReady:false});
+    if (req.method==='GET' && path==='/api/diagnostic/tiktok-sample') {
+      const result=await inspectMedia('https://www.tiktok.com/@vdhiep2k1/video/7689794910924410132','tiktok');
+      return json(res,result.ok?200:422,result);
+    }
     if (req.method==='GET' && path==='/api/capabilities') return json(res,200,{ok:true,platforms:Object.keys(providers),photoSelection:true,highestAvailableQuality:true,noWatermarkRequired:true,downloadReady:false,notes:'Only URL validation is implemented. No extraction or no-watermark verification yet.'});
     if (req.method==='POST' && (path==='/api/resolve' || path==='/api/inspect')) {
       let raw='';
