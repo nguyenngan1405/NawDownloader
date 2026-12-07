@@ -35,7 +35,7 @@ export function parseDouyinPhotos(html){
      for(const img of photos){
        if(!img||typeof img!=='object')continue;
        const lists=[img.url_list,img.urlList,img.origin_image?.url_list,img.display_image?.url_list,img.download_url?.url_list,img.url?.url_list,img.imageURL?.urlList,img.image_url?.url_list];
-       const link=lists.find(Array.isArray)?.find(isHttps);
+       const link=lists.flatMap(list=>Array.isArray(list)?list:[]).find(isHttps);
        if(link&&!found.some(p=>p.url===link))found.push({url:link});
      }
    }
