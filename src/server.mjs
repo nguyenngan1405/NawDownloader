@@ -184,6 +184,16 @@ const server=http.createServer(async(req,res)=>{
 });
 if(process.env.NODE_ENV!=='test') server.listen(PORT,'0.0.0.0',()=>{
   console.log(`NAW listening on ${PORT}`);
+  if(process.env.RUN_DOUYIN_AUDIO_DIAGNOSTIC==='1'){
+    (async()=>{
+      try{
+        const file=await prepareAudioDownload('https://v.douyin.com/88Hp5953bwc/','douyin');
+        console.info('[Douyin audio diagnostic]',JSON.stringify({ok:true,bytes:file.data.length,mime:file.mime}));
+      }catch(e){
+        console.info('[Douyin audio diagnostic]',JSON.stringify({ok:false,error:e?.code||'UNKNOWN'}));
+      }
+    })().catch(()=>{});
+  }
   if(process.env.RUN_DOUYIN_DIRECT_DIAGNOSTIC==='1'){
     (async()=>{
       const {downloadDouyinPlayback}=await import('./douyin-original.mjs');
