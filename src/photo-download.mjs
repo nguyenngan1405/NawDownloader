@@ -2,7 +2,7 @@
 // not from client parameters. A positive no-watermark verification is required.
 import {inspectMedia} from './inspect.mjs';
 const CDN=['tiktokcdn.com','tiktokcdn-us.com','tiktokcdn-eu.com','byteimg.com','douyincdn.com','douyincdn.cn','douyinpic.com','douyinpic.cn','snssdk.com'];
-const MAX_SINGLE=8*1024*1024,MAX_TOTAL=28*1024*1024,MAX_FILES=12;
+const MAX_SINGLE=8*1024*1024,MAX_TOTAL=28*1024*1024;
 const imageTypes=new Map([['image/jpeg','jpg'],['image/png','png'],['image/webp','webp']]);
 let busy=false;
 export class PhotoDownloadError extends Error{constructor(code,message,status=422){super(message);this.code=code;this.status=status}}
@@ -49,9 +49,9 @@ export async function preparePhotoDownload(url,platform,indices,{inspect=inspect
  if(!['tiktok','douyin'].includes(platform))
   throw new PhotoDownloadError('PHOTO_PLATFORM_UNSUPPORTED','Chưa hỗ trợ tải album của nền tảng này.');
  if(busy)throw new PhotoDownloadError('PHOTO_BUSY','Máy chủ miễn phí đang tải một album khác.',429);
- if(!Array.isArray(indices)||!indices.length||indices.length>MAX_FILES||
-    indices.some(n=>!Number.isInteger(n)||n<1||n>60)||new Set(indices).size!==indices.length)
-  throw new PhotoDownloadError('PHOTO_SELECTION_INVALID','Chọn từ 1 đến 12 ảnh khác nhau.');
+ if(!Array.isArray(indices)||!indices.length||
+    indices.some(n=>!Number.isInteger(n)||n<1)||new Set(indices).size!==indices.length)
+  throw new PhotoDownloadError('PHOTO_SELECTION_INVALID','Danh sách ảnh được chọn không hợp lệ.');
  busy=true;
  try{
   const result=await inspect(url,platform);
@@ -95,4 +95,11 @@ export async function preparePhotoDownload(url,platform,indices,{inspect=inspect
   if(files.length===1)return {data:files[0].data,mime:'image/'+(files[0].ext==='jpg'?'jpeg':files[0].ext),filename:files[0].name};
   return {data:buildZip(files),mime:'application/zip',filename:'NawDownloader-album.zip'};
  }finally{busy=false}
+}
+
+// One-image endpoint for iPhone Photos sharing. The client processes any album
+// length sequentially, without building a huge ZIP or exceeding Render RAM.
+export async function prepareSinglePhotoDownload(url,platform,index,opts={}){
+ if(!Number.isInteger(index)||index<1)throw new PhotoDownloadError('PHOTO_SELECTION_INVALID','Chỉ số ảnh không hợp lệ.');
+ return preparePhotoDownload(url,platform,[index],opts);
 }
