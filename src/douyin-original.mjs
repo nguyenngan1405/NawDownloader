@@ -53,6 +53,11 @@ export async function getDouyinPlaybackCandidates(postUrl,{fetcher=fetch,resolve
   }
  }
  const allowed=urls.filter(allowedDouyinVideoHost).slice(0,6);
+ if(process.env.RUN_DOUYIN_DIRECT_DIAGNOSTIC==='1')
+  console.info('[Douyin playback source hosts]',JSON.stringify({
+    count:urls.length,hosts:[...new Set(urls.map(u=>{try{return new URL(u).hostname}catch{return 'invalid'}}))].slice(0,15),
+    allowed:allowed.length
+  }));
  if(!allowed.length)throw new DouyinOriginalError('DOUYIN_PLAYBACK_SOURCE_MISSING','Trang Douyin không cung cấp nguồn phát video gốc có thể truy cập.');
  return {sources:allowed,postId:found[1]};
 }
