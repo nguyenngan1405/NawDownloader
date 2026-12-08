@@ -20,7 +20,7 @@ export function parseDouyinPhotos(html){
    const start=html.indexOf('{',anchor);
    let depth=0,quoted=false,escaped=false;
    for(let i=start;i>=0&&i<Math.min(html.length,start+2_500_000);i++){
-     const ch=html[i];if(quoted){if(escaped)escaped=false;else if(ch==='\\\\')escaped=true;else if(ch==='"')quoted=false;continue}
+     const ch=html[i];if(quoted){if(escaped)escaped=false;else if(ch==='\\')escaped=true;else if(ch==='"')quoted=false;continue}
      if(ch==='"'){quoted=true;continue}
      if(ch==='{')depth++;
      if(ch==='}'&&--depth===0){try{candidate.push(JSON.parse(html.slice(start,i+1)))}catch{};break}
@@ -55,9 +55,9 @@ export function parseDouyinPhotos(html){
      const images=[];
      for(const img of list){
        if(!img||typeof img!=='object')continue;
-       const sourceLists=[img.origin_image?.url_list,img.origin_image?.urlList,
+       const sourceLists=[img.origin_image?.url_list,img.origin_image?.urlList,img.originImage?.urlList,img.originImage?.url_list,
          img.url_list,img.urlList,img.url?.url_list,img.imageURL?.urlList,
-         img.image_url?.url_list];
+         img.image_url?.url_list,img.image_url?.urlList,img.imageUrl?.urlList,img.imageUrl?.url_list];
        const source=sourceLists.flatMap(x=>Array.isArray(x)?x:[]).find(isHttps);
        const previews=[img.display_image?.url_list,img.display_image?.urlList,
          img.download_url?.url_list].flatMap(x=>Array.isArray(x)?x:[]);
