@@ -203,13 +203,22 @@ if(process.env.NODE_ENV!=='test') server.listen(PORT,'0.0.0.0',()=>{
             originalCount:(detail.items||[]).filter(x=>x.originalSourceKind==='douyin-post-image').length,
             kinds:[...new Set((detail.items||[]).map(x=>x.kind))]
           }));
-          const first=(detail.items||[]).find(x=>x.originalSourceKind==='douyin-post-image');
-          if(first){
+          const snapshotId=saveInspection(url,'douyin',detail);
+          const results=[],hashes=new Set();
+          const {createHash}=await import('node:crypto');
+          const expected=label==='album34'?34:1;
+          for(const item of detail.items||[]){
             try{
-              const data=await prepareSinglePhotoDownload(url,'douyin',first.index,{inspect:async()=>detail});
-              console.info('[Douyin new album first image]',JSON.stringify({label,ok:true,bytes:data.data.length,mime:data.mime}));
-            }catch(e){console.info('[Douyin new album first image]',JSON.stringify({label,ok:false,error:e.code||'UNKNOWN'}))}
+              const snapshot=getInspection(snapshotId,url,'douyin');
+              if(!snapshot)throw new Error('SNAPSHOT_MISSING');
+              const data=await prepareSinglePhotoDownload(url,'douyin',item.index,{inspect:async()=>snapshot});
+              const hash=createHash('sha256').update(data.data).digest('hex');
+              const duplicate=hashes.has(hash);hashes.add(hash);
+              results.push({index:item.index,ok:!duplicate,duplicate,bytes:data.data.length,mime:data.mime});
+            }catch(e){results.push({index:item.index,ok:false,error:e.code||e.message||'UNKNOWN'})}
+            console.info('[Douyin full album item]',JSON.stringify({label,...results.at(-1)}));
           }
+          console.info('[Douyin full album result]',JSON.stringify({label,expected,detected:detail.items?.length||0,passed:results.filter(x=>x.ok).length,unique:hashes.size,ok:detail.ok&&results.length===expected&&results.every(x=>x.ok)}));
         }catch(e){console.info('[Douyin new album diagnostic]',JSON.stringify({label,error:e.code||'UNKNOWN'}))}
       }
     })().catch(()=>{});
