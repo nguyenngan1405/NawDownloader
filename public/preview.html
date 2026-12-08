@@ -74,10 +74,10 @@ input.addEventListener('input',()=>{
  if(!/^https:\/\/[^\\s]+/i.test(value)&&!value.includes('https://'))return;
  autoInspectTimer=setTimeout(()=>{if(!isInspecting)form.requestSubmit()},550);
 });
-let photos=[];let lastData=null;let pendingShare=null;let selectedImageIndices=[];let pendingShareCount=0;const sharePhotos=document.querySelector('#sharePhotos'),photoHelp=document.querySelector('#photoHelp'),downloadBar=document.querySelector('#downloadBar');const modeOptions=document.querySelector('#modeOptions');const radios=Object.fromEntries([...document.querySelectorAll('input[name="mode"]')].map(r=>[r.value,r]));
+let photos=[];let lastData=null;let inspectedUrl=null;let preparingPhotos=false;let pendingShare=null;let selectedImageIndices=[];let pendingShareCount=0;const sharePhotos=document.querySelector('#sharePhotos'),photoHelp=document.querySelector('#photoHelp'),downloadBar=document.querySelector('#downloadBar');const modeOptions=document.querySelector('#modeOptions');const radios=Object.fromEntries([...document.querySelectorAll('input[name="mode"]')].map(r=>[r.value,r]));
 function chooseKind(kind){const photo=kind==='image';photoHelp.hidden=!photo;sharePhotos.hidden=true;downloadBar.hidden=false;pendingShare=null;document.querySelector('#download').hidden=false;modeOptions.hidden=false;radios.images.closest('label').hidden=!photo;radios.video.closest('label').hidden=photo;radios.audio.closest('label').hidden=photo;radios[photo?'images':'video'].checked=true;setMode()}
 
-function setMode(){const mode=document.querySelector('input[name="mode"]:checked').value;const d=lastData;const names={video:'Video chất lượng cao nhất',audio:'Âm thanh M4A',images:'Album ảnh'};const supported=d&&['tiktok','douyin','facebook'].includes(d.platform)&&d.items?.some(x=>x.kind==='video');const audioReady=mode==='audio'&&supported;const videoReady=mode==='video'&&supported;const photoReady=mode==='images'&&photos.some(p=>p.checked);const download=document.querySelector('#download');download.disabled=!(audioReady||videoReady||photoReady);download.textContent=audioReady?'Tải âm thanh M4A':videoReady?'Tải video không logo':photoReady?'⬇️ Tải '+photos.filter(p=>p.checked).length+' ảnh':'Chọn ảnh để tải';document.querySelector('#selection').textContent='Đã chọn: '+names[mode]+'. '+(audioReady?'Có thể thử tách âm thanh từ video công khai; tùy khả năng truy cập của máy chủ.':videoReady?'Ưu tiên nguồn phát '+(d.platform==='douyin'?'Douyin':d.platform==='facebook'?'Facebook':'TikTok')+' không logo ở chất lượng cao nhất khả dụng. Không dùng bản gắn watermark.':(photoReady&&d?.platform==='tiktok'&&d.items?.some(x=>x.originalSourceKind==='imagePost.imageURL')?
+function setMode(){const mode=document.querySelector('input[name="mode"]:checked').value;const d=lastData;const names={video:'Video chất lượng cao nhất',audio:'Âm thanh M4A',images:'Album ảnh'};const supported=d&&['tiktok','douyin','facebook'].includes(d.platform)&&d.items?.some(x=>x.kind==='video');const audioReady=mode==='audio'&&supported;const videoReady=mode==='video'&&supported;const photoReady=mode==='images'&&!preparingPhotos&&!!d?.snapshotId&&photos.some(p=>p.checked&&!p.disabled);const download=document.querySelector('#download');download.disabled=!(audioReady||videoReady||photoReady);download.textContent=audioReady?'Tải âm thanh M4A':videoReady?'Tải video không logo':photoReady?'⬇️ Tải '+photos.filter(p=>p.checked).length+' ảnh':'Chọn ảnh để tải';document.querySelector('#selection').textContent='Đã chọn: '+names[mode]+'. '+(audioReady?'Có thể thử tách âm thanh từ video công khai; tùy khả năng truy cập của máy chủ.':videoReady?'Ưu tiên nguồn phát '+(d.platform==='douyin'?'Douyin':d.platform==='facebook'?'Facebook':'TikTok')+' không logo ở chất lượng cao nhất khả dụng. Không dùng bản gắn watermark.':(photoReady&&d?.platform==='tiktok'&&d.items?.some(x=>x.originalSourceKind==='imagePost.imageURL')?
 'Đã nhận diện ảnh gốc TikTok. Nhấn Chuẩn bị ảnh để chia sẻ sang Ảnh trên iPhone.':
 (photoReady&&d?.platform==='douyin'&&d.items?.some(x=>x.originalSourceKind==='douyin-post-image')? 'Đã tìm thấy nguồn ảnh của bài Douyin. Tải ảnh theo danh sách vừa phân tích, không cần đọc lại Douyin.':'Chỉ tải khi tìm được nguồn ảnh gốc, không dùng ảnh thu nhỏ.')));}
 document.querySelectorAll('input[name="mode"]').forEach(r=>r.addEventListener('change',()=>{
@@ -97,13 +97,13 @@ const el=document.createElement('article');el.className='media';
 const img=document.createElement('img');img.alt='Ảnh thu nhỏ của '+(item.title||'nội dung');img.loading='lazy';img.referrerPolicy='no-referrer';if(item.thumbnail){try{const u=new URL(item.thumbnail);if(u.protocol==='https:')img.src=u.href}catch{}}el.append(img);
 const name=document.createElement('p');name.textContent=(item.title||'Nội dung').slice(0,100);el.append(name);
 const quality=document.createElement('p');quality.className='tag';quality.textContent=item.kind==='video'?'Video · '+(item.highestAvailableHeight||'?')+'p':item.kind==='image'?'Ảnh '+(item.width&&item.height?'· '+item.width+'×'+item.height:'') :item.candidateMediaType==='video'?'Có tín hiệu video · chưa xác minh file gốc':'Ảnh xem trước · chưa phải media gốc';el.append(quality);
-if(item.kind==='image'){const label=document.createElement('label'),cb=document.createElement('input');cb.type='checkbox';cb.dataset.index=String(item.index);cb.addEventListener('change',update);photos.push(cb);label.append(cb,document.createTextNode('Chọn ảnh #'+item.index));el.append(label)}
+if(item.kind==='image'){const label=document.createElement('label'),cb=document.createElement('input');cb.type='checkbox';cb.dataset.index=String(item.index);cb.disabled=!(data.snapshotId&&item.downloadable&&item.originalUrl);cb.addEventListener('change',update);photos.push(cb);label.append(cb,document.createTextNode(cb.disabled?'Chưa có nguồn ảnh gốc #'+item.index:'Chọn ảnh #'+item.index));el.append(label)}
 else {const note=document.createElement('p');note.className='muted';note.textContent=item.kind==='preview'?'Dữ liệu xem trước, không phải ảnh/video gốc':'Chưa xác minh không watermark';el.append(note)}
 items.append(el)
 }update();
 }
-form.addEventListener('submit',async e=>{e.preventDefault();if(isInspecting)return;clearTimeout(autoInspectTimer);isInspecting=true;paste.disabled=true;status.textContent='Đang phân tích...';items.replaceChildren();photos=[];selectedImageIndices=[];pendingShareCount=0;lastData=null;photoHelp.hidden=true;sharePhotos.hidden=true;downloadBar.hidden=true;pendingShare=null;modeOptions.hidden=true;document.querySelector('#download').hidden=true;update();document.querySelector('#selection').textContent='Đang tự nhận diện loại nội dung...';
-try{const r=await fetch('/api/inspect',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:input.value})});const text=await r.text();let d;try{d=JSON.parse(text)}catch{throw new Error('Máy chủ trả dữ liệu không hợp lệ (HTTP '+r.status+').')}if(!r.ok||!d.ok){if(d.detectedType==='image'){modeOptions.hidden=true;document.querySelector('#download').hidden=true;document.querySelector('#selection').textContent='Đã xác định bài đăng ảnh. Chưa trích xuất được ảnh nên chưa thể tải.'}status.textContent=(d.message||'Không phân tích được nội dung')+' (HTTP '+r.status+'; mã: '+(d.error||'UNKNOWN')+')';if(d.detectedType!=='image')document.querySelector('#selection').textContent='Không lấy được dữ liệu để xác định nội dung. Vui lòng kiểm tra liên kết.';status.className='status error';return}render(d);status.textContent=(d.message||('Đã nhận diện '+d.mediaCount+' nội dung.'))+
+form.addEventListener('submit',async e=>{e.preventDefault();if(isInspecting||preparingPhotos)return;clearTimeout(autoInspectTimer);isInspecting=true;paste.disabled=true;status.textContent='Đang phân tích...';items.replaceChildren();photos=[];selectedImageIndices=[];pendingShareCount=0;lastData=null;photoHelp.hidden=true;sharePhotos.hidden=true;downloadBar.hidden=true;pendingShare=null;modeOptions.hidden=true;document.querySelector('#download').hidden=true;update();document.querySelector('#selection').textContent='Đang tự nhận diện loại nội dung...';
+try{const r=await fetch('/api/inspect',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:input.value})});const text=await r.text();let d;try{d=JSON.parse(text)}catch{throw new Error('Máy chủ trả dữ liệu không hợp lệ (HTTP '+r.status+').')}if(!r.ok||!d.ok){if(d.detectedType==='image'){modeOptions.hidden=true;document.querySelector('#download').hidden=true;document.querySelector('#selection').textContent='Đã xác định bài đăng ảnh. Chưa trích xuất được ảnh nên chưa thể tải.'}status.textContent=(d.message||'Không phân tích được nội dung')+' (HTTP '+r.status+'; mã: '+(d.error||'UNKNOWN')+')';if(d.detectedType!=='image')document.querySelector('#selection').textContent='Không lấy được dữ liệu để xác định nội dung. Vui lòng kiểm tra liên kết.';status.className='status error';return}inspectedUrl=input.value;render(d);status.textContent=(d.message||('Đã nhận diện '+d.mediaCount+' nội dung.'))+
  ((d.platform==='tiktok'&&d.items?.some(x=>x.originalSourceKind==='imagePost.imageURL'))?
  ' Có thể thử tải ảnh gốc và chia sẻ sang Ảnh trên iPhone.':
  (d.platform==='douyin'&&d.items?.some(x=>x.playbackSourceAvailable))?
@@ -111,16 +111,16 @@ try{const r=await fetch('/api/inspect',{method:'POST',headers:{'content-type':'a
  ' Nội dung chưa có nguồn gốc phù hợp để tải.');status.className='status'}
 catch(err){status.textContent='Lỗi kết nối hoặc phản hồi: '+(err?.message||'Không xác định')+'. Kiểm tra trạng thái Render và thử lại.';status.className='status error'}
 finally{isInspecting=false;paste.disabled=false}});
-all.addEventListener('click',()=>{const mark=!photos.every(p=>p.checked);photos.forEach(p=>p.checked=mark);update()});
+all.addEventListener('click',()=>{const eligible=photos.filter(p=>!p.disabled);const mark=!eligible.every(p=>p.checked);eligible.forEach(p=>p.checked=mark);update()});
 async function prepareSelectedPhotos(){
- const batch=[...selectedImageIndices];
+ const batch=[...selectedImageIndices];const snapshotId=lastData?.snapshotId;const url=inspectedUrl;if(!snapshotId||!url)throw new Error('Phiên xem trước không hợp lệ. Hãy dán lại liên kết.');
  if(batch.length!==new Set(batch).size||batch.some(n=>!Number.isSafeInteger(n)||n<1))throw new Error('Danh sách ảnh trùng hoặc không hợp lệ; hãy chọn lại.');
  if(!batch.length){pendingShare=null;sharePhotos.hidden=true;status.textContent='Chưa chọn ảnh nào.';return;}
  const files=[];
  for(const [position,index] of batch.entries()){
   status.className='status';status.textContent='Đang chuẩn bị '+(position+1)+'/'+batch.length+' ảnh đã chọn...';
-  const response=await fetch('/api/download/image',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:input.value,index,snapshotId:lastData?.snapshotId})});
-  if(!response.ok){let error;try{error=await response.json()}catch{};throw new Error(error?.message||'Không lấy được ảnh #'+index);}
+  const response=await fetch('/api/download/image',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url,index,snapshotId})});
+  if(!response.ok){let error;try{error=await response.json()}catch{};throw new Error('Ảnh #'+index+' ('+position+'/'+batch.length+' ảnh đã chuẩn bị): '+(error?.message||'Không lấy được ảnh'));}
   const blob=await response.blob();
   const ext=blob.type==='image/png'?'png':blob.type==='image/webp'?'webp':blob.type==='image/jpeg'?'jpg':null;
   if(!ext||blob.size<100)throw new Error('Ảnh #'+index+' không hợp lệ.');
@@ -161,11 +161,11 @@ document.querySelector('#download').addEventListener('click',async()=>{
  btn.disabled=true;status.className='status';
  if(images){
    try{
-    selectedImageIndices=photos.filter(x=>x.checked).map(x=>Number(x.dataset.index));
+    preparingPhotos=true;input.disabled=true;paste.disabled=true;all.disabled=true;photos.forEach(p=>{p.dataset.wasDisabled=String(p.disabled);p.disabled=true});selectedImageIndices=photos.filter(x=>x.checked).map(x=>Number(x.dataset.index));
     pendingShare=null;pendingShareCount=0;
     await prepareSelectedPhotos();
    }catch(e){pendingShare=null;pendingShareCount=0;sharePhotos.hidden=true;sharePhotos.disabled=true;selectedImageIndices=[];status.className='status error';status.textContent=e?.message||'Không chuẩn bị được toàn bộ ảnh.'}
-   finally{setMode()}
+   finally{preparingPhotos=false;input.disabled=false;paste.disabled=false;all.disabled=false;photos.forEach(p=>p.disabled=p.dataset.wasDisabled==='true');setMode()}
    return;
  }
  status.textContent=images?'Đang kiểm tra nguồn ảnh để lưu vào Ảnh...':video?'Đang tìm video không logo và tải...':'Đang tạo tệp âm thanh M4A...';
