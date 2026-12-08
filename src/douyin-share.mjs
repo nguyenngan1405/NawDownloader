@@ -88,7 +88,7 @@ export function parseDouyinShareMetadata(html,postType='video'){
 }
 export async function inspectDouyinSharePage(url,postType='video',fetcher=fetch){
  const u=new URL(url);
- const match=u.pathname.match(/\/(?:video|note|slides)\/(\d{8,25})/);
+ const match=u.pathname.match(/\/(?:video|note|slides|image|photo)\/(\d{8,25})/);
  if(!match)return {ok:false,error:'DOUYIN_ID_MISSING',detectedType:postType};
  const kind=postType==='image'?'note':'video';
  // Douyin slides have a separate mobile page that sometimes contains the real image data.
