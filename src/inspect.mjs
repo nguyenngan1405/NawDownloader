@@ -15,9 +15,10 @@ export async function inspectMedia(inputUrl, platform) {
   inputUrl=expanded.url;
   if (platform==='douyin' && expanded.detectedType==='image') {
     const photo=await inspectDouyinPhotos(inputUrl);
-    if(photo.ok)return photo;
+    if(photo.ok&&photo.items.every(x=>x.downloadable&&x.originalUrl))return photo;
     const fallback=await inspectDouyinSharePage(inputUrl,'image');
-    if(fallback.ok)return fallback;
+    if(fallback.ok&&(!photo.ok|| (fallback.items.length===photo.items.length&&fallback.items.filter(x=>x.downloadable&&x.originalUrl).length>photo.items.filter(x=>x.downloadable&&x.originalUrl).length)))return fallback;
+    if(photo.ok)return photo;
     return {...photo,error:'DOUYIN_PUBLIC_METADATA_UNAVAILABLE',detectedType:'image',
       message:'Đã xác định bài ảnh Douyin nhưng cả trang chính và trang chia sẻ công khai đều không cung cấp danh sách ảnh cho máy chủ. Không dùng ảnh bìa thay cho album.'};
   }
